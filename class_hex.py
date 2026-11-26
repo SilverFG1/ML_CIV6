@@ -253,6 +253,9 @@ class HexCell:
     feature_type: str | None = None
     resource_type: str | None = None
     improvement_type: str | None = None
+    district: str | None = None
+    # A defensible district (an encampment) blocks attacking units like a mountain.
+    fortified: bool = False
 
     def __init__(self, index, terrain_type='GRASSLAND', feature=None, *, owner=None,
                  feature_type=None, resource_type=None, improvement_type=None):
@@ -263,6 +266,8 @@ class HexCell:
                 raise ValueError('Conflicting feature and feature_type values')
             feature_type = feature
         self.index, self.owner = index, owner
+        # Districts are built later by the city economy (economy.py).
+        self.district, self.fortified = None, False
         self.resource_type = self.improvement_type = None
         self.set_terrain(terrain_type, feature_type)
         if resource_type is not None:
@@ -397,7 +402,8 @@ class HexCell:
     @property
     def block_path(self):
         # Default land-unit passability; modes with embarking handle water separately.
-        return self.static_impassable or self.is_water
+        # A fortified district (an encampment) also blocks the path.
+        return self.static_impassable or self.is_water or self.fortified
 
     @property
     def defense_bonus(self):

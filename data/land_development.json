@@ -1,0 +1,1339 @@
+{
+  "feature_clearing": {
+    "FEATURE_FOREST": {
+      "prereq_tech": "mining",
+      "yields": {
+        "production": 20
+      }
+    },
+    "FEATURE_JUNGLE": {
+      "prereq_tech": "bronze_working",
+      "yields": {
+        "food": 10,
+        "production": 10
+      }
+    },
+    "FEATURE_MARSH": {
+      "prereq_tech": "irrigation",
+      "yields": {
+        "food": 20
+      }
+    }
+  },
+  "improvements": {
+    "camp": {
+      "name": "Camp",
+      "prereq_tech": "animal_husbandry",
+      "terrain_requirements": {},
+      "valid_features": [],
+      "valid_resources": {
+        "RESOURCE_DEER": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_FURS": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_IVORY": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_TRUFFLES": {
+          "must_remove_feature": false
+        }
+      },
+      "valid_terrains": [],
+      "yields": {
+        "food": 0,
+        "gold": 1,
+        "production": 0
+      }
+    },
+    "farm": {
+      "name": "Farm",
+      "prereq_tech": null,
+      "terrain_requirements": {
+        "TERRAIN_GRASS_HILLS": {
+          "prereq_civic": "civil_engineering",
+          "prereq_tech": null
+        },
+        "TERRAIN_PLAINS_HILLS": {
+          "prereq_civic": "civil_engineering",
+          "prereq_tech": null
+        }
+      },
+      "valid_features": [
+        "FEATURE_FLOODPLAINS"
+      ],
+      "valid_resources": {
+        "RESOURCE_RICE": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_WHEAT": {
+          "must_remove_feature": true
+        }
+      },
+      "valid_terrains": [
+        "TERRAIN_PLAINS",
+        "TERRAIN_GRASS",
+        "TERRAIN_PLAINS_HILLS",
+        "TERRAIN_GRASS_HILLS"
+      ],
+      "yields": {
+        "food": 1,
+        "production": 0
+      }
+    },
+    "fishing_boats": {
+      "name": "Fishing Boats",
+      "prereq_tech": "sailing",
+      "terrain_requirements": {},
+      "valid_features": [],
+      "valid_resources": {
+        "RESOURCE_CRABS": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_FISH": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_PEARLS": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_WHALES": {
+          "must_remove_feature": true
+        }
+      },
+      "valid_terrains": [],
+      "yields": {
+        "food": 1,
+        "gold": 0
+      }
+    },
+    "mine": {
+      "name": "Mine",
+      "prereq_tech": "mining",
+      "terrain_requirements": {},
+      "valid_features": [],
+      "valid_resources": {
+        "RESOURCE_ALUMINUM": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_COAL": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_COPPER": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_DIAMONDS": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_IRON": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_JADE": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_MERCURY": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_NITER": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_SALT": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_SILVER": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_URANIUM": {
+          "must_remove_feature": false
+        }
+      },
+      "valid_terrains": [
+        "TERRAIN_GRASS_HILLS",
+        "TERRAIN_PLAINS_HILLS",
+        "TERRAIN_DESERT_HILLS",
+        "TERRAIN_TUNDRA_HILLS",
+        "TERRAIN_SNOW_HILLS"
+      ],
+      "yields": {
+        "production": 1
+      }
+    },
+    "pasture": {
+      "name": "Pasture",
+      "prereq_tech": "animal_husbandry",
+      "terrain_requirements": {},
+      "valid_features": [],
+      "valid_resources": {
+        "RESOURCE_CATTLE": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_HORSES": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_SHEEP": {
+          "must_remove_feature": true
+        }
+      },
+      "valid_terrains": [],
+      "yields": {
+        "food": 0,
+        "production": 1
+      }
+    },
+    "plantation": {
+      "name": "Plantation",
+      "prereq_tech": "irrigation",
+      "terrain_requirements": {},
+      "valid_features": [],
+      "valid_resources": {
+        "RESOURCE_BANANAS": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_CITRUS": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_COCOA": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_COFFEE": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_COTTON": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_DYES": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_INCENSE": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_SILK": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_SPICES": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_SUGAR": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_TEA": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_TOBACCO": {
+          "must_remove_feature": false
+        },
+        "RESOURCE_WINE": {
+          "must_remove_feature": false
+        }
+      },
+      "valid_terrains": [],
+      "yields": {
+        "food": 0,
+        "gold": 2
+      }
+    },
+    "quarry": {
+      "name": "Quarry",
+      "prereq_tech": "mining",
+      "terrain_requirements": {},
+      "valid_features": [],
+      "valid_resources": {
+        "RESOURCE_GYPSUM": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_MARBLE": {
+          "must_remove_feature": true
+        },
+        "RESOURCE_STONE": {
+          "must_remove_feature": true
+        }
+      },
+      "valid_terrains": [],
+      "yields": {
+        "gold": 0,
+        "production": 1
+      }
+    }
+  },
+  "resources": {
+    "RESOURCE_ALUMINUM": {
+      "frequency": 10,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Aluminum",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": "radio",
+      "requires_river": false,
+      "resource_class": "strategic",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_DESERT",
+        "TERRAIN_DESERT_HILLS",
+        "TERRAIN_PLAINS"
+      ],
+      "yields": {
+        "science": 1
+      }
+    },
+    "RESOURCE_ANTIQUITY_SITE": {
+      "frequency": 0,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Antiquity Site",
+      "no_river": false,
+      "prereq_civic": "natural_history",
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "artifact",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_OASIS",
+        "FEATURE_JUNGLE",
+        "FEATURE_FOREST",
+        "FEATURE_MARSH",
+        "FEATURE_FLOODPLAINS"
+      ],
+      "valid_terrains": [
+        "TERRAIN_DESERT",
+        "TERRAIN_DESERT_HILLS",
+        "TERRAIN_GRASS",
+        "TERRAIN_GRASS_HILLS",
+        "TERRAIN_PLAINS",
+        "TERRAIN_PLAINS_HILLS",
+        "TERRAIN_SNOW",
+        "TERRAIN_SNOW_HILLS",
+        "TERRAIN_TUNDRA",
+        "TERRAIN_TUNDRA_HILLS"
+      ],
+      "yields": {}
+    },
+    "RESOURCE_BANANAS": {
+      "frequency": 4,
+      "harvest": {
+        "prereq_tech": "irrigation",
+        "yields": {
+          "food": 20
+        }
+      },
+      "lake_eligible": true,
+      "name": "Bananas",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "bonus",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_JUNGLE"
+      ],
+      "valid_terrains": [],
+      "yields": {
+        "food": 1
+      }
+    },
+    "RESOURCE_CATTLE": {
+      "frequency": 6,
+      "harvest": {
+        "prereq_tech": "animal_husbandry",
+        "yields": {
+          "food": 20
+        }
+      },
+      "lake_eligible": true,
+      "name": "Cattle",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "bonus",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_GRASS"
+      ],
+      "yields": {
+        "food": 1
+      }
+    },
+    "RESOURCE_CINNAMON": {
+      "frequency": 0,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Cinnamon",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [],
+      "yields": {}
+    },
+    "RESOURCE_CITRUS": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Citrus",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_GRASS",
+        "TERRAIN_PLAINS"
+      ],
+      "yields": {
+        "food": 2
+      }
+    },
+    "RESOURCE_CLOVES": {
+      "frequency": 0,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Cloves",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [],
+      "yields": {}
+    },
+    "RESOURCE_COAL": {
+      "frequency": 10,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Coal",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": "industrialization",
+      "requires_river": false,
+      "resource_class": "strategic",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_GRASS_HILLS",
+        "TERRAIN_PLAINS_HILLS"
+      ],
+      "yields": {
+        "production": 2
+      }
+    },
+    "RESOURCE_COCOA": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Cocoa",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_JUNGLE"
+      ],
+      "valid_terrains": [],
+      "yields": {
+        "gold": 3
+      }
+    },
+    "RESOURCE_COFFEE": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Coffee",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_JUNGLE"
+      ],
+      "valid_terrains": [
+        "TERRAIN_GRASS"
+      ],
+      "yields": {
+        "culture": 1
+      }
+    },
+    "RESOURCE_COPPER": {
+      "frequency": 4,
+      "harvest": {
+        "prereq_tech": "mining",
+        "yields": {
+          "gold": 40
+        }
+      },
+      "lake_eligible": true,
+      "name": "Copper",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "bonus",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_DESERT_HILLS",
+        "TERRAIN_GRASS_HILLS",
+        "TERRAIN_PLAINS_HILLS",
+        "TERRAIN_SNOW_HILLS",
+        "TERRAIN_TUNDRA_HILLS"
+      ],
+      "yields": {
+        "gold": 2
+      }
+    },
+    "RESOURCE_COSMETICS": {
+      "frequency": 0,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Cosmetics",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [],
+      "yields": {}
+    },
+    "RESOURCE_COTTON": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Cotton",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_FLOODPLAINS"
+      ],
+      "valid_terrains": [
+        "TERRAIN_GRASS",
+        "TERRAIN_PLAINS"
+      ],
+      "yields": {
+        "gold": 3
+      }
+    },
+    "RESOURCE_CRABS": {
+      "frequency": 0,
+      "harvest": {
+        "prereq_tech": "celestial_navigation",
+        "yields": {
+          "gold": 40
+        }
+      },
+      "lake_eligible": true,
+      "name": "Crabs",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "bonus",
+      "sea_frequency": 17,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_COAST"
+      ],
+      "yields": {
+        "gold": 2
+      }
+    },
+    "RESOURCE_DEER": {
+      "frequency": 4,
+      "harvest": {
+        "prereq_tech": "animal_husbandry",
+        "yields": {
+          "production": 20
+        }
+      },
+      "lake_eligible": true,
+      "name": "Deer",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "bonus",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_FOREST"
+      ],
+      "valid_terrains": [
+        "TERRAIN_TUNDRA",
+        "TERRAIN_TUNDRA_HILLS"
+      ],
+      "yields": {
+        "production": 1
+      }
+    },
+    "RESOURCE_DIAMONDS": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Diamonds",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_JUNGLE"
+      ],
+      "valid_terrains": [
+        "TERRAIN_DESERT_HILLS",
+        "TERRAIN_GRASS_HILLS",
+        "TERRAIN_PLAINS_HILLS",
+        "TERRAIN_TUNDRA_HILLS"
+      ],
+      "yields": {
+        "gold": 3
+      }
+    },
+    "RESOURCE_DYES": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Dyes",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_JUNGLE",
+        "FEATURE_FOREST"
+      ],
+      "valid_terrains": [],
+      "yields": {
+        "faith": 1
+      }
+    },
+    "RESOURCE_FISH": {
+      "frequency": 0,
+      "harvest": {
+        "prereq_tech": "celestial_navigation",
+        "yields": {
+          "food": 20
+        }
+      },
+      "lake_eligible": true,
+      "name": "Fish",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "bonus",
+      "sea_frequency": 23,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_COAST"
+      ],
+      "yields": {
+        "food": 1
+      }
+    },
+    "RESOURCE_FURS": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Furs",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_FOREST"
+      ],
+      "valid_terrains": [
+        "TERRAIN_TUNDRA"
+      ],
+      "yields": {
+        "food": 1,
+        "gold": 1
+      }
+    },
+    "RESOURCE_GYPSUM": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Gypsum",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_DESERT_HILLS",
+        "TERRAIN_PLAINS_HILLS",
+        "TERRAIN_PLAINS",
+        "TERRAIN_TUNDRA_HILLS"
+      ],
+      "yields": {
+        "gold": 1,
+        "production": 1
+      }
+    },
+    "RESOURCE_HORSES": {
+      "frequency": 12,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Horses",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "strategic",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_GRASS",
+        "TERRAIN_PLAINS"
+      ],
+      "yields": {
+        "food": 1,
+        "production": 1
+      }
+    },
+    "RESOURCE_INCENSE": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Incense",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_DESERT",
+        "TERRAIN_PLAINS"
+      ],
+      "yields": {
+        "faith": 1
+      }
+    },
+    "RESOURCE_IRON": {
+      "frequency": 12,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Iron",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": "bronze_working",
+      "requires_river": false,
+      "resource_class": "strategic",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_GRASS_HILLS",
+        "TERRAIN_PLAINS_HILLS",
+        "TERRAIN_DESERT_HILLS",
+        "TERRAIN_TUNDRA_HILLS"
+      ],
+      "yields": {
+        "science": 1
+      }
+    },
+    "RESOURCE_IVORY": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Ivory",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_JUNGLE",
+        "FEATURE_FOREST"
+      ],
+      "valid_terrains": [
+        "TERRAIN_DESERT",
+        "TERRAIN_PLAINS",
+        "TERRAIN_PLAINS_HILLS"
+      ],
+      "yields": {
+        "gold": 1,
+        "production": 1
+      }
+    },
+    "RESOURCE_JADE": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Jade",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_GRASS",
+        "TERRAIN_PLAINS",
+        "TERRAIN_TUNDRA"
+      ],
+      "yields": {
+        "culture": 1
+      }
+    },
+    "RESOURCE_JEANS": {
+      "frequency": 0,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Jeans",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [],
+      "yields": {}
+    },
+    "RESOURCE_MARBLE": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Marble",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_GRASS",
+        "TERRAIN_GRASS_HILLS",
+        "TERRAIN_PLAINS_HILLS"
+      ],
+      "yields": {
+        "culture": 1
+      }
+    },
+    "RESOURCE_MERCURY": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Mercury",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_PLAINS"
+      ],
+      "yields": {
+        "science": 1
+      }
+    },
+    "RESOURCE_NITER": {
+      "frequency": 10,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Niter",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": "military_engineering",
+      "requires_river": false,
+      "resource_class": "strategic",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_FLOODPLAINS"
+      ],
+      "valid_terrains": [
+        "TERRAIN_GRASS",
+        "TERRAIN_PLAINS",
+        "TERRAIN_DESERT",
+        "TERRAIN_TUNDRA"
+      ],
+      "yields": {
+        "food": 1,
+        "production": 1
+      }
+    },
+    "RESOURCE_OIL": {
+      "frequency": 5,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Oil",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": "steel",
+      "requires_river": false,
+      "resource_class": "strategic",
+      "sea_frequency": 8,
+      "valid_features": [
+        "FEATURE_MARSH"
+      ],
+      "valid_terrains": [
+        "TERRAIN_COAST",
+        "TERRAIN_DESERT",
+        "TERRAIN_SNOW",
+        "TERRAIN_TUNDRA"
+      ],
+      "yields": {
+        "production": 3
+      }
+    },
+    "RESOURCE_PEARLS": {
+      "frequency": 0,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Pearls",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 1,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_COAST"
+      ],
+      "yields": {
+        "faith": 1
+      }
+    },
+    "RESOURCE_PERFUME": {
+      "frequency": 0,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Perfume",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [],
+      "yields": {}
+    },
+    "RESOURCE_RICE": {
+      "frequency": 6,
+      "harvest": {
+        "prereq_tech": "pottery",
+        "yields": {
+          "food": 20
+        }
+      },
+      "lake_eligible": true,
+      "name": "Rice",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "bonus",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_MARSH"
+      ],
+      "valid_terrains": [
+        "TERRAIN_GRASS"
+      ],
+      "yields": {
+        "food": 1
+      }
+    },
+    "RESOURCE_SALT": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Salt",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_DESERT",
+        "TERRAIN_PLAINS",
+        "TERRAIN_TUNDRA"
+      ],
+      "yields": {
+        "food": 1,
+        "gold": 1
+      }
+    },
+    "RESOURCE_SHEEP": {
+      "frequency": 4,
+      "harvest": {
+        "prereq_tech": "animal_husbandry",
+        "yields": {
+          "food": 20
+        }
+      },
+      "lake_eligible": true,
+      "name": "Sheep",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "bonus",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_DESERT_HILLS",
+        "TERRAIN_GRASS_HILLS",
+        "TERRAIN_PLAINS_HILLS",
+        "TERRAIN_TUNDRA_HILLS"
+      ],
+      "yields": {
+        "food": 1
+      }
+    },
+    "RESOURCE_SHIPWRECK": {
+      "frequency": 0,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Shipwreck",
+      "no_river": false,
+      "prereq_civic": "cultural_heritage",
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "artifact",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_COAST"
+      ],
+      "yields": {}
+    },
+    "RESOURCE_SILK": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Silk",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_FOREST"
+      ],
+      "valid_terrains": [],
+      "yields": {
+        "culture": 1
+      }
+    },
+    "RESOURCE_SILVER": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Silver",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_DESERT",
+        "TERRAIN_DESERT_HILLS",
+        "TERRAIN_TUNDRA",
+        "TERRAIN_TUNDRA_HILLS"
+      ],
+      "yields": {
+        "gold": 3
+      }
+    },
+    "RESOURCE_SPICES": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Spices",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_FOREST",
+        "FEATURE_JUNGLE"
+      ],
+      "valid_terrains": [],
+      "yields": {
+        "food": 2
+      }
+    },
+    "RESOURCE_STONE": {
+      "frequency": 10,
+      "harvest": {
+        "prereq_tech": "masonry",
+        "yields": {
+          "production": 20
+        }
+      },
+      "lake_eligible": true,
+      "name": "Stone",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "bonus",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_GRASS",
+        "TERRAIN_GRASS_HILLS"
+      ],
+      "yields": {
+        "production": 1
+      }
+    },
+    "RESOURCE_SUGAR": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Sugar",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_FLOODPLAINS",
+        "FEATURE_MARSH"
+      ],
+      "valid_terrains": [],
+      "yields": {
+        "food": 2
+      }
+    },
+    "RESOURCE_TEA": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Tea",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_GRASS",
+        "TERRAIN_GRASS_HILLS"
+      ],
+      "yields": {
+        "science": 1
+      }
+    },
+    "RESOURCE_TOBACCO": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Tobacco",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_FOREST",
+        "FEATURE_JUNGLE"
+      ],
+      "valid_terrains": [
+        "TERRAIN_GRASS",
+        "TERRAIN_PLAINS"
+      ],
+      "yields": {
+        "faith": 1
+      }
+    },
+    "RESOURCE_TOYS": {
+      "frequency": 0,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Toys",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [],
+      "valid_terrains": [],
+      "yields": {}
+    },
+    "RESOURCE_TRUFFLES": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Truffles",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_MARSH",
+        "FEATURE_FOREST",
+        "FEATURE_JUNGLE"
+      ],
+      "valid_terrains": [],
+      "yields": {
+        "gold": 3
+      }
+    },
+    "RESOURCE_URANIUM": {
+      "frequency": 10,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Uranium",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": "combined_arms",
+      "requires_river": false,
+      "resource_class": "strategic",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_JUNGLE",
+        "FEATURE_FOREST"
+      ],
+      "valid_terrains": [
+        "TERRAIN_DESERT",
+        "TERRAIN_DESERT_HILLS",
+        "TERRAIN_GRASS",
+        "TERRAIN_GRASS_HILLS",
+        "TERRAIN_PLAINS",
+        "TERRAIN_PLAINS_HILLS",
+        "TERRAIN_SNOW",
+        "TERRAIN_SNOW_HILLS",
+        "TERRAIN_TUNDRA",
+        "TERRAIN_TUNDRA_HILLS"
+      ],
+      "yields": {
+        "production": 2
+      }
+    },
+    "RESOURCE_WHALES": {
+      "frequency": 0,
+      "harvest": null,
+      "lake_eligible": false,
+      "name": "Whales",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 1,
+      "valid_features": [],
+      "valid_terrains": [
+        "TERRAIN_COAST"
+      ],
+      "yields": {
+        "gold": 1,
+        "production": 1
+      }
+    },
+    "RESOURCE_WHEAT": {
+      "frequency": 10,
+      "harvest": {
+        "prereq_tech": "pottery",
+        "yields": {
+          "food": 20
+        }
+      },
+      "lake_eligible": true,
+      "name": "Wheat",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "bonus",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_FLOODPLAINS"
+      ],
+      "valid_terrains": [
+        "TERRAIN_PLAINS"
+      ],
+      "yields": {
+        "food": 1
+      }
+    },
+    "RESOURCE_WINE": {
+      "frequency": 2,
+      "harvest": null,
+      "lake_eligible": true,
+      "name": "Wine",
+      "no_river": false,
+      "prereq_civic": null,
+      "prereq_tech": null,
+      "requires_river": false,
+      "resource_class": "luxury",
+      "sea_frequency": 0,
+      "valid_features": [
+        "FEATURE_FOREST"
+      ],
+      "valid_terrains": [
+        "TERRAIN_GRASS",
+        "TERRAIN_PLAINS"
+      ],
+      "yields": {
+        "food": 1,
+        "gold": 1
+      }
+    }
+  },
+  "schema": "ml_civ6.land_catalog.v1",
+  "source": {
+    "files": [
+      "Base/Assets/Gameplay/Data/Resources.xml",
+      "Base/Assets/Gameplay/Data/Improvements.xml",
+      "Base/Assets/Gameplay/Data/Features.xml"
+    ],
+    "kind": "base_game_xml",
+    "rules_scope": "base_game_reference",
+    "sha256": {
+      "Base/Assets/Gameplay/Data/Features.xml": "5aa83d0bc1771cb3c343aed518bdf8d9123557a07c5758892bbc2008a0a9e2af",
+      "Base/Assets/Gameplay/Data/Improvements.xml": "23312be5bfaf582e68c00df7b6974f035bccd6cccf06d3beecafb15013378800",
+      "Base/Assets/Gameplay/Data/Resources.xml": "fd85a577a338b4679db346e4b49ce512f41161f9c9c69daf4f6512cdbf269f49"
+    }
+  }
+}

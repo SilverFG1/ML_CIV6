@@ -7,6 +7,7 @@ tiles. Formulas follow Civ VI's base game; the README lists the
 simplifications.
 """
 
+import constants
 from class_hex import YIELD_TYPES, hex_distance, neighbor_positions
 
 FOOD_PER_CITIZEN = 2
@@ -69,7 +70,9 @@ class CityEconomy:
         self.build_costs = dict(build_costs or {})
         center = env.city.position
         # A new city owns its centre and the six tiles around it.
-        self.territory = {center} | {p for p in neighbor_positions(center) if p in env.map.grid}
+        if not hasattr(env.city, 'territory'):
+            env.city.territory = env.map.claim_territory(center, constants.DEFENDER_OWNER)
+        self.territory = env.city.territory
 
     @property
     def _center(self):
@@ -146,7 +149,8 @@ class CityEconomy:
         """Unowned tiles next to the territory, within reach, best first."""
         grid = self.env.map.grid
         candidates = {q for p in self.territory for q in neighbor_positions(p)
-                      if q in grid and q not in self.territory and hex_distance(q, self._center) <= WORK_RADIUS}
+                      if q in grid and q not in self.territory and grid[q].owner is None
+                      and hex_distance(q, self._center) <= WORK_RADIUS}
         return self._rank(candidates)
 
     def turn(self):
@@ -194,6 +198,7 @@ class CityEconomy:
         if self.culture >= cost:
             self.culture -= cost
             self.territory.add(candidates[0])
+            self.env.map.grid[candidates[0]].owner = self.env.map.grid[self._center].owner
             self.tiles_acquired += 1
             self.env.city._event('border_expanded', tile=list(candidates[0]))
 

@@ -11,9 +11,95 @@ from unittest.mock import patch
 import numpy as np
 
 import constants
-from class_hex import HexMap, _edge_corners
+from class_hex import HexCell, HexMap, YIELD_TYPES, _edge_corners
 from game import (BUILDING_SPECS, COMMANDS, MAX_RAIDERS, MIN_CITY_DISTANCE, TACTIC_INDEX, TACTICAL_FIRST_TACTIC,
                   TACTICAL_UNIT_WIDTH, C_City, C_Raider, C_Unit, Game, GameConfig, attack, hex_distance)
+
+
+class TileYieldTests(unittest.TestCase):
+    def test_supported_terrain_yields_include_all_six_types(self):
+        for terrain, food, production in [('GRASSLAND', 2, 0), ('FOREST', 2, 1),
+                                           ('MOUNTAIN', 0, 0), ('EDGE', 0, 0)]:
+            with self.subTest(terrain=terrain):
+                yields = HexCell((0, 0), terrain).yields
+                self.assertEqual(tuple(yields), YIELD_TYPES)
+                self.assertEqual((yields['food'], yields['production']), (food, production))
+                self.assertTrue(all(yields[kind] == 0 for kind in ('gold', 'science', 'culture', 'faith')))
+
+    def test_yields_follow_terrain_changes_and_cannot_mutate_other_tiles(self):
+        first, second = HexMap(3, 3), HexMap(3, 3)
+        cell = first.grid[(1, 1)]
+        previous = cell.yields
+        previous['food'] = 99
+        self.assertEqual(cell.yields['food'], 2)
+        cell.set_terrain('forest')
+        self.assertEqual(cell.yields['production'], 1)
+        self.assertEqual(previous['production'], 0)
+        self.assertEqual(second.grid[(1, 1)].yields['production'], 0)
+        cell.set_terrain('MOUNTAIN')
+        self.assertFalse(any(cell.yields.values()))
+
+    def test_yields_are_reproducible_across_turns_and_resets(self):
+        env = Game(config=GameConfig(forest_density=.3, mountain_density=.1))
+        self.addCleanup(env.close)
+        observation = env.reset(seed=7)
+        initial = {position: cell.yields for position, cell in env.map.grid.items()}
+        self.assertTrue(any(yields['production'] for yields in initial.values()))
+        env.step(env.encode_action(['SPACE'] * len(env.units)))
+        self.assertEqual({position: cell.yields for position, cell in env.map.grid.items()}, initial)
+        env.map.grid[(0, 0)].set_terrain('FOREST')
+        np.testing.assert_array_equal(env.reset(seed=7), observation)
+        self.assertEqual({position: cell.yields for position, cell in env.map.grid.items()}, initial)
+
+
+class TerritoryTests(unittest.TestCase):
+    def test_claims_hex_radius_on_both_row_parities_including_mountains(self):
+        for origin in [(3, 2), (3, 3)]:
+            for radius, count in [(0, 1), (1, 7), (2, 19)]:
+                with self.subTest(origin=origin, radius=radius):
+                    tile_map = HexMap(7, 7)
+                    tile_map.grid[(3, 2)].set_terrain('MOUNTAIN')
+                    claimed = tile_map.claim_territory(origin, 'defender', radius)
+                    expected = {pos for pos in tile_map.grid if hex_distance(pos, origin) <= radius}
+                    self.assertEqual(claimed, expected)
+                    self.assertEqual(len(claimed), count)
+                    self.assertEqual({cell.index for cell in tile_map.grid.values()
+                                      if cell.owner == 'defender'}, expected)
+
+    def test_claims_clip_to_map_and_invalid_claims_do_not_change_ownership(self):
+        tile_map = HexMap(3, 3)
+        claimed = tile_map.claim_territory((0, 0), 'defender')
+        self.assertEqual(claimed, {(0, 0), (1, 0), (0, 1)})
+        for origin, owner, radius in [((-1, 0), 'defender', 1), ((0, 0), '', 1),
+                                       ((0, 0), 'defender', -1), ((0, 0), 'defender', True)]:
+            with self.subTest(origin=origin, owner=owner, radius=radius), self.assertRaises(ValueError):
+                tile_map.claim_territory(origin, owner, radius)
+        self.assertEqual({cell.index for cell in tile_map.grid.values() if cell.owner}, claimed)
+
+    def test_borders_exclude_internal_edges_and_include_map_edges(self):
+        tile_map = HexMap(1, 2)
+        self.assertEqual(list(tile_map.border_edges()), [])
+        tile_map.claim_territory((0, 0), 'defender', radius=0)
+        self.assertEqual(len(list(tile_map.border_edges())), 6)
+        tile_map.claim_territory((1, 0), 'defender', radius=0)
+        borders = set(tile_map.border_edges())
+        self.assertEqual(len(borders), 10)
+        self.assertNotIn(((0, 0), 'E', 'defender'), borders)
+        self.assertNotIn(((1, 0), 'W', 'defender'), borders)
+        tile_map.grid[(1, 0)].owner = 'player'
+        borders = set(tile_map.border_edges())
+        self.assertEqual(len(borders), 12)
+        self.assertIn(((0, 0), 'E', 'defender'), borders)
+        self.assertIn(((1, 0), 'W', 'player'), borders)
+
+    def test_transfer_preserves_other_owners_and_unclaimed_tiles(self):
+        tile_map = HexMap(3, 3)
+        tile_map.claim_territory((0, 0), 'defender')
+        tile_map.grid[(2, 2)].owner = 'other'
+        tile_map.transfer_territory('defender', 'player')
+        self.assertEqual(tile_map.grid[(0, 0)].owner, 'player')
+        self.assertEqual(tile_map.grid[(2, 2)].owner, 'other')
+        self.assertIsNone(tile_map.grid[(1, 1)].owner)
 
 
 class GameTests(unittest.TestCase):
@@ -38,6 +124,54 @@ class GameTests(unittest.TestCase):
         script = "import game, sys; e=game.Game(); e.reset(seed=1); e.step(e.action_count-1); assert 'pygame' not in sys.modules"
         result = subprocess.run([sys.executable, '-B', '-c', script], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_city_territory_transfers_on_capture_and_reset_restores_it(self):
+        env = self.make_env(unit_count=1, city_heals=False)
+        other = self.make_env(unit_count=1, city_heals=False)
+        observation = env.get_observation()
+        claimed = {pos for pos in env.map.grid if hex_distance(pos, env.city.position) <= 1}
+        self.assertEqual(len(claimed), 7)
+        self.assertEqual({cell.index for cell in env.map.grid.values()
+                          if cell.owner == constants.DEFENDER_OWNER}, claimed)
+        self.place(env, [(3, 4)])
+        env.city.hp = 1
+        with patch('game.attack', return_value=(5, 0)):
+            _, _, done = env.step(env.encode_action(['E']))
+        self.assertTrue(done)
+        self.assertEqual(env.last_info['outcome'], 'win')
+        for position, cell in env.map.grid.items():
+            self.assertEqual(cell.owner, constants.PLAYER_OWNER if position in claimed else None)
+        self.assertEqual(other.map.grid[other.city.position].owner, constants.DEFENDER_OWNER)
+        np.testing.assert_array_equal(env.reset(seed=7), observation)
+        self.assertEqual({cell.index for cell in env.map.grid.values()
+                          if cell.owner == constants.DEFENDER_OWNER}, claimed)
+        self.assertFalse(any(cell.owner == constants.PLAYER_OWNER for cell in env.map.grid.values()))
+
+    def test_units_can_cross_borders_without_claiming_tiles(self):
+        env = self.make_env(unit_count=1)
+        self.place(env, [(3, 4)])
+        ownership = {pos: cell.owner for pos, cell in env.map.grid.items()}
+        self.assertEqual(ownership[(3, 4)], constants.DEFENDER_OWNER)
+        self.assertIsNone(ownership[(2, 4)])
+        action = env.encode_action(['W'])
+        self.assertIn(action, env.valid_actions())
+        env.step(action)
+        self.assertEqual(env.units[0].position, (2, 4))
+        self.assertEqual({pos: cell.owner for pos, cell in env.map.grid.items()}, ownership)
+
+    def test_capturing_one_city_preserves_other_city_and_player_borders(self):
+        env = self.make_env(city_count=2, player_capital=True)
+        captured, other = env.cities
+        self.assertTrue(captured.territory)
+        self.assertTrue(other.territory)
+        self.assertTrue(env.capital.territory)
+        captured.take_damage(1000)
+        for position in captured.territory | env.capital.territory:
+            self.assertEqual(env.map.grid[position].owner, constants.PLAYER_OWNER)
+        for position in other.territory:
+            self.assertEqual(env.map.grid[position].owner, constants.DEFENDER_OWNER)
+        self.assertTrue(other.alive)
+        self.assertTrue(env.capital.alive)
 
     def test_all_units_dead_is_terminal_loss(self):
         env = self.make_env()
@@ -641,7 +775,7 @@ class GameTests(unittest.TestCase):
         self.assertEqual(tiles[0, 2].tolist(), [0, 0, 0])
 
     def test_hills_and_forest_protect_units_and_cost_movement(self):
-        env = self.make_env(unit_count=1, city_heals=False, ranged_strength=20)
+        env = self.make_env(unit_count=1, city_heals=False, ranged_strength=20, hills_density=.1)
         self.place(env, [(3, 4)])
         damage = []
         for terrain, feature in (('GRASSLAND', None), ('GRASSLAND_HILLS', None), ('GRASSLAND_HILLS', 'FOREST')):

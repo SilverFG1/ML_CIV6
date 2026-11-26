@@ -1,8 +1,10 @@
 # ML_CIV6
 
-A small Civ-inspired hex-grid environment and tabular Q-learning experiment, originally inspired by [this Civilization VI machine-learning video](https://www.youtube.com/watch?v=kjA9LxLx9IQ). It has two modes. In the original **siege**, units move, heal, fight, and attempt to capture a defended city, with Civ VI terrain types and their yields, rivers, city walls (including Civ VI Ancient Walls), ranged units, and difficulty presets. In **[empire mode](#empire-mode)**, you play a whole civilization against a rival: settlers found cities, which grow within their housing and amenities, build units and buildings, and claim tiles; gold, science and a 15-technology tree drive the economy; builders improve tiles, traders lay roads, and units embark or sail the coast. Both are limited simulations rather than the full Civilization VI ruleset.
+A small Civ-inspired hex-grid environment and tabular Q-learning experiment, originally inspired by [this Civilization VI machine-learning video](https://www.youtube.com/watch?v=kjA9LxLx9IQ). It supports siege and empire training, plus separate manual production play. In the original **siege**, units move, heal, fight, and attempt to capture a defended city, with Civ VI terrain types and their yields, rivers, city walls (including Civ VI Ancient Walls), ranged units, and difficulty presets. In **[empire mode](#empire-mode)**, you play a whole civilization against a rival: settlers found cities, which grow within their housing and amenities, build units and buildings, and claim tiles; gold, science and a 15-technology tree drive the economy; builders improve tiles, traders lay roads, and units embark or sail the coast. Both are limited simulations rather than the full Civilization VI ruleset.
 
 The default siege learner is a tactical squad Q-learner. After 1,000 training episodes it captures the city in almost every evaluation game on seeds it never trained on, including hard and walled sieges. Part of its training watches the rule-based heuristic play, which teaches it assaults it would not find on its own; see [How the AI works](#how-the-ai-works). Empire mode has its own learner, in which every city, unit and the research queue decide each turn; see [How the empire learner works](#how-the-empire-learner-works).
+
+Manual play uses a separate **production game**: two cities produce opposing armies, citizens work tiles, builders develop resources, and a compact technology tree unlocks units and improvements. The fixed-squad siege trainer keeps its own actions and checkpoints.
 
 An optional [real Civilization VI integration](docs/REAL_CIV6.md) now provides structured observations, saved snapshots, a basic tactical controller, and individual unit commands through FireTuner. Start with `python run_civ6.py doctor`. Orders are previewed until `--execute` is supplied. This first milestone controls a local player's units; full-game strategy and training the learner against the real game remain future work.
 
@@ -23,6 +25,19 @@ python -m pip install -r requirements-render.txt
 ```
 
 Headless training requires NumPy only. Importing or running the simulation headlessly does not initialize Pygame or load image assets.
+
+### Windows: double-click launcher
+
+After setup, double-click **Start ML_CIV6.cmd** in this folder. Choose a quick
+training check, a new 1,000-episode training run, manual play, or PowerShell with
+the project's Python environment already activated. Training runs save their
+model and metrics in a new folder under `runs/`; quick checks also use separate
+folders and do not save a model. Manual play requires the optional renderer.
+
+The launcher selects `.venv` and the project folder automatically. In the
+PowerShell option, enter commands such as `python run_game.py --help` at the
+`PS ...>` prompt. Entering `python` alone opens the interactive `>>>` prompt,
+which accepts Python code. Type `exit` in PowerShell to return to the menu.
 
 ## Train, evaluate, and resume
 
@@ -91,16 +106,16 @@ python run_game.py --episodes 500 --difficulty easy --width 7 --height 7 --unit-
 
 Each unit type has default strengths; `--unit-strengths` overrides the melee value only (for a battering ram, its defense).
 
-| Unit | Class | Melee | Ranged | Shooting range |
-| --- | --- | --- | --- | --- |
-| `warrior` | melee | 20 | — | — |
-| `spearman` | anti-cavalry | 25 | — | — |
-| `heavy_chariot` | heavy cavalry | 28 | — | — |
-| `slinger` | ranged | 5 | 15 | 1 (adjacent) |
-| `archer` | ranged | 12 | 20 | 2 |
-| `battering_ram` | support | — | — | — |
+| Unit | Class | Melee | Ranged | Shooting range | Production cost |
+| --- | --- | --- | --- | --- | --- |
+| `warrior` | melee | 20 | — | — | 40 |
+| `spearman` | anti-cavalry | 25 | — | — | 65 |
+| `heavy_chariot` | heavy cavalry | 28 | — | — | 65 |
+| `slinger` | ranged | 5 | 15 | 1 (adjacent) | 35 |
+| `archer` | ranged | 12 | 20 | 2 | 60 |
+| `battering_ram` | support | — | — | — | 65 |
 
-Spearmen, heavy chariots, slingers, and battering rams use their Civ VI base strengths. Every unit moves one hex per turn, so the heavy chariot's extra movement on flat terrain is not modeled. There are no enemy units, so the spearman's anti-cavalry bonus does not apply either. Slingers and archers have a `SHOOT` action within their range, with no melee retaliation. A slinger's weak melee strength makes attacking the city in melee costly, so it should shoot from an adjacent tile. Ranged fire leaves the city at a minimum of one HP, so capture requires a melee action.
+Spearmen, heavy chariots, slingers, and battering rams use their Civ VI base strengths. The fixed-squad trainer moves each unit one hex per step; manual play uses movement points and separate player turns as described below. Combat uses base strengths without class-specific anti-cavalry bonuses. Slingers and archers have a `SHOOT` action within their range, with no melee retaliation. A slinger's weak melee strength makes attacking the city in melee costly, so it should shoot from an adjacent tile. Ranged fire leaves the city at a minimum of one HP, so capture requires a melee action.
 
 Walls absorb damage before the city does. Melee attacks deal half damage to walls; once the walls break, the rest of the attack hits the city at full strength. A living battering ram next to the city restores full wall damage for warriors and spearmen, but not for heavy chariots or for ranged units attacking in melee. Ranged attacks always deal full damage to walls. Battering rams cannot attack or capture the city, have no combat strength when the city shoots them, and a squad whose only survivors are rams has lost. Mountains block movement. Forests provide a defense bonus and add a movement-cost penalty. Terrain generation places units in the city's reachable component.
 
@@ -192,6 +207,26 @@ python run_game.py --episodes 1000 --player-capital --model-path runs/capital/mo
 - Evaluation summaries show how many losses came from losing the capital.
 
 Over 100 games of up to 200 turns with default settings otherwise, the heuristic wins 99% against one city with a capital to defend, 99% against three cities, and 65% against three cities with a capital to defend, where it loses the capital in 16% of games and runs out of turns in 12% (94% and 4% on `--difficulty easy`). Left undefended by random play, the capital falls in every game, around turn 23. After 1,000 training episodes (training seed 7, 100 held-out games), the tactical learner wins all 100 games against three cities in 200 turns, as the heuristic does, and all 100 with a capital to defend, where the heuristic wins 98 and loses its capital once.
+
+### Production terrain, yields, and territory
+
+Every simulator tile exposes six potential yields: **food, production, gold, science, culture, and faith**. Production mode supports all **17 base terrain definitions** and **18 feature definitions**, using the bundled base-game catalog for yields, movement, and defense. Terrain and feature are separate layers: wooded plains hills retain both the hills and forest rules. Read a tile headlessly with `env.map.grid[(x, y)].yields`; this returns an independent dictionary that follows terrain or feature changes. In manual play, the city center and citizen-worked tiles provide food for growth, production for units, and science for research. Gold, culture, and faith totals are exposed but their spending and progression systems remain unimplemented. By default, the fixed-squad trainer generates grassland, wooded grassland, and mountains, preserving its observation and saved-model formats; the terrain options above select its extended terrain encoding.
+
+Production games use a seeded base-terrain map by default, with grassland, plains, desert, tundra, snow, hills, mountains, coast, ocean, and ordinary features. Maps with at least 36 tiles can also contain one natural-wonder tile. `ProductionGame(terrain_profile='legacy')` selects the original grassland/forest/mountain generator for controlled battles. Combat units remain land-only. Water, lake features, mountains, and impassable features block their movement and deployment; builders can enter coast and lakes after Sailing. The simulator accepts the natural-wonder feature definitions and applies their static tile yields and passability; it does not yet implement their adjacency bonuses, healing/ability effects, multi-tile placement, or other special rules. Ordinary feature placement checks their allowed base terrains; river, coast, and adjacency placement requirements are not simulated. Roads, rivers, combat-unit embarkation, and naval units remain future work in production mode.
+
+Terrain families and feature markers have distinct map colors and shapes. Hovering shows the base terrain and feature names, combined movement cost, defense bonus, land passability, ownership, and all six yields. Canonical terrain and feature identifiers are available through the headless tile API and snapshots. For example:
+
+```python
+cell = env.map.grid[(2, 2)]
+cell.set_terrain('TERRAIN_PLAINS_HILLS', feature_type='FEATURE_FOREST')
+print(cell.yields)  # 1 food, 3 production, and zero for the other yields.
+print(cell.movement_cost, cell.defense_bonus)  # 3, 6
+cell.set_feature(None)  # Keep the plains hills and remove the forest.
+```
+
+Ottertopia starts with territory covering its own tile and its six adjacent hexes, clipped to the map boundary. Mountains can belong to that territory. The outside perimeter has an **orange border** and a light territory tint; shared edges inside the territory keep the normal hex grid. Capturing the city transfers all its tiles to the player and turns the border **blue**. Units can cross borders freely, and walking onto a tile does not claim it. Resetting restores the city's original territory. Production borders do not yet expand through culture or tile purchases. Headless callers can read `env.map.grid[(x, y)].owner` (`'defender'`, `'player'`, or `None`) and `env.map.border_edges()`. The observation and saved-model format remain compatible.
+
+For fixed-squad siege training, the raw observation includes normalized absolute city/unit coordinates, row parity, health, survival, melee/ranged strengths, attack range, walls, and the terrain grid. Legal-action masks account for sequential movement, exclude impossible choices, and restrict dead units to waiting. Joint actions still grow exponentially: three warriors produce 343 combinations before masking, and four produce 2,401. Each archer or slinger has eight possible commands instead of seven. Larger scenarios therefore make this tabular learner substantially more expensive. Start small and use the reported baselines to judge whether training improves the learned policy.
 
 ### Example scenarios
 
@@ -475,7 +510,7 @@ Each run writes to `--metrics-dir` (default `training_metrics`):
 - `metrics.json`: scenario and learning settings, seeds, training history, and evaluation summaries for comparing runs.
 - `learning_curve.svg`: training curves that open in a browser without extra plotting packages. The reward, win-rate, and length panels show only the learner's own episodes, not demonstrations; the training log's average reward and win count leave demonstrations out too.
 
-Use separate output directories for experiments. Checkpoints save atomically; periodic saves preserve recoverable progress during long runs. `--checkpoint-every N` controls their interval.
+Use separate output directories for experiments. Checkpoints save atomically; periodic saves preserve recoverable progress during long runs. `--checkpoint-every N` controls their interval. Temporary Windows file-sharing locks are retried briefly when saving. If saving still fails, the previous checkpoint remains usable, and any temporary-file cleanup error is reported alongside the original failure.
 
 Siege evaluations against several cities also report the average number captured, and with `--player-capital` how many losses came from losing the capital, for example `heuristic: wins 65/100, losses 23 (capital lost 16), ..., cities captured 2.4`.
 
@@ -491,7 +526,95 @@ During playback, **Space** pauses/resumes, **Right Arrow** advances one turn whi
 
 Playback works the same way for empire games (`--mode empire --render`), without manual play.
 
-Run `python game.py` to play a siege manually. **Tab** selects a unit, **Q/E/A/D/Z/X** move, **Space** heals, **F** shoots with an archer or slinger, **Y** toggles yield dots, **R** restarts, and **Esc** exits. Each command advances the whole squad's turn; the other units wait and heal.
+Run `python game.py` for the two-city production game. **Tab** selects a unit, **Q/E/A/D/Z/X** move or attack, **F** shoots with an archer or slinger, **V** skips the selected unit, **Space** or **Enter** ends your turn, **C** opens citizen management, **T** opens research, **I** opens builder actions, **R** restarts, and **Esc** exits. Issue orders to any of your units before ending the turn; selecting a unit, moving, shooting, or skipping does not advance enemies, food, research, or city production. The footer shows the selected unit's remaining movement, attack availability, and whether it is ready or exhausted. **F** targets an enemy unit in range before targeting the enemy city.
+
+Each unit starts its turn with **2 movement points**. Heavy chariots receive **3** when they start on flat, open land and **2** on hills or feature-covered land. Moving into flat land usually costs **1**, hills cost **2**, and forests, jungle, and marsh add **1** to the base cost. Builders follow the same movement allowance and terrain-cost rules. A move requires its full cost, except a unit with its entire movement allowance may enter a passable tile costing more than that allowance and finish exhausted; this lets a 2-movement unit enter a 3-cost forested hill. Combat units can attack once per turn; a successful melee or ranged attack spends all remaining movement. You can move before attacking if movement remains. Blocked or otherwise illegal commands spend no movement.
+
+Ending your turn runs enemy orders, city defenses and each city's production once, then refreshes your surviving units for the next turn. Units heal **10 HP** at the end of their side's turn only if they did not move or attack during that turn; skipping an already-moved unit does not heal it. Newly produced units become available on the next player turn and can be selected with **Tab**. These turn and movement rules apply to manual production play; the fixed-squad trainer retains its existing step and checkpoint formats.
+
+Tile yield badges appear by default in both manual play and playback. Press **Y** to hide/show them without advancing the turn. Badges use **F** (food), **P** (production), **G** (gold), **S** (science), **C** (culture), and **Fa** (faith), omitting zero values. Hover any hex for its terrain, feature, movement, defense, and all six yield amounts, including when badges are hidden or the map is too small to read them comfortably.
+
+Territory borders also appear by default. Press **B** to hide/show borders and territory tint without advancing the turn. Hover a hex to see its owner, even with borders hidden.
+
+## Citizens and population growth
+
+Both cities start at **population 1** with no stored food. The city center is always worked for free, supplying at least **2 food and 1 production**, while each citizen works one additional owned tile within three hexes. Impassable tiles and other city centers cannot be worked; coast and lake tiles can be worked even before builders can embark with Sailing. Citizens without an eligible tile remain idle.
+
+Press **C** to manage your city. Press **1** for balanced assignment, **2** for food, **3** for production, or **4** for science. Balanced assignment first seeks enough food for consumption plus a surplus of two, then favors production. Click an owned, workable map tile while this panel is open to pin a citizen there; click it again to release the pin. Unpinned citizens fill remaining jobs automatically. Blue **W** markers show worked tiles and gold **P** markers show pins while the panel is open. A city cannot pin more tiles than its population. Focus choices, pins, and menu changes do not advance time.
+
+Each citizen consumes **2 food per turn**. Positive surplus accumulates in the food store and grows the city when its threshold is reached, carrying excess food forward. A deficit draws down the store; if it would fall below zero, a city above population 1 loses one citizen and its food store resets to zero. Population changes at most once per turn and never drops below one. The sidebar shows gross food, consumption, surplus, stored food, and growth or starvation estimates.
+
+The simulator's growth threshold is `15 + 8 * (population - 1) + (population - 1) ** 1.5`, rounded to the nearest integer with halves rounded upward. The parameters come from the installed Base XML, but the formula and rounding are simulator assumptions, not a claim of exact Civ VI engine parity. Production and science are collected once using the citizens present before that turn's population change; new citizens contribute from the next turn. Housing, amenities, settlers, and additional cities are not modeled yet. This economy applies to production play; the learner remains on its existing fixed-squad scenario.
+
+## Builders, resources, and improvements
+
+Queue a **Builder** with **P**, then **7**. Builders have **2 movement** and **3 charges**, cannot attack, and initially cost **50 production**. Each prior builder produced or earlier builder queued adds **4 production** to the next quoted cost; the price is fixed when queued. Capturing a builder does not count as producing another one.
+
+Select a builder with **Tab**, then press **I** to open its action panel. Keys **1–9** choose the displayed improvement, clear-feature, or harvest action. Unavailable actions explain their requirement when selected. An action needs movement and a charge, must target the builder's current owned tile, and cannot develop a city center. A successful action consumes one charge and the builder's remaining movement. The builder is expended after its third charge. Invalid actions spend nothing and do not end the turn.
+
+| Improvement | Initial added yield | Technology |
+| --- | --- | --- |
+| Farm | +1 food | None |
+| Mine | +1 production | Mining |
+| Quarry | +1 production | Mining |
+| Pasture | +1 production | Animal Husbandry |
+| Camp | +1 gold | Animal Husbandry |
+| Plantation | +2 gold | Irrigation |
+| Fishing Boats | +1 food | Sailing |
+
+Farms use eligible flat grassland/plains or appropriate food resources. Mines use eligible hills or mining resources. Quarries, pastures, camps, plantations, and fishing boats require their matching resource. Tile features may need clearing first; rice farms, camps, and plantations can preserve compatible features. Woods clearing requires Mining, jungle clearing Bronze Working, and marsh clearing Irrigation. Clearing and eligible bonus-resource harvests bank their base food/production reward for the next end turn; this does not grant an immediate population increase or a second production tick. Gold-only harvests remain unavailable until a treasury is implemented. Improvement yields affect city income only when citizens work the tile.
+
+The portable resource catalog contains **49 Base definitions**. Generated production maps currently use **15 early resources**: wheat, rice, cattle, sheep, stone, deer, copper, salt, silk, sugar, bananas, fish, crabs, horses, and iron. Resource markers, hover details, and tile yields respect each side's research. Headless callers should use `env.tile_yields(cell)` and `env.visible_resource(cell)` for the player's current knowledge; `cell.yields` remains the full potential reference yield. For example, iron and its bonus are hidden until Bronze Working; Base horses are visible from the start. An owned, appropriately improved and revealed deposit supplies a resource copy even when no citizen works it. Strategic-resource unit requirements, luxury amenities, trading, and resource stockpiles are not implemented.
+
+Sailing lets builders enter coast and lake water to build fishing boats. Deep ocean remains inaccessible, and combat units still cannot embark. This skirmish retains one unit per hex. Melee capture transfers a builder with its remaining charges while leaving the attacker in place; the captured builder waits for its new side's next turn. Ranged attacks can kill builders. Roads, improvement yield scaling through later civics/technologies, repair/pillage rules, settlers, and additional cities remain future work. The fixed-squad learner is unchanged.
+
+## City production in manual play
+
+Your city, **Otterhaven**, and the enemy city, **Ottertopia**, each start building a warrior. The sidebar shows the current unit, invested production, production per turn, a progress bar, turns remaining, and queued units. Open the production menu with **P**, then press **1–7** to queue an unlocked unit in the order shown. Locked units display the required technology and cannot be queued. **Backspace** cancels the last queued unit; canceling the active build discards its invested work and overflow. Choosing or canceling a build does not advance time. The enemy controls its units and replenishes its production queue after your turn.
+
+Production costs use Civilization VI's **standard-speed base game** values, verified against `Base/Assets/Gameplay/Data/Units.xml`; see the table above. Each capital receives **2 production**, plus its city center's production (at least **1**) and production from citizen-worked tiles. An unworked forest contributes nothing. A population-1 city working one ordinary forest therefore produces **4 per turn** and builds a 40-production warrior in **10 turns**. Changing focus, pins, terrain, population, or ownership updates the rate and estimate. Technology requirements apply as described below; strategic-resource unit requirements, policies, constructible buildings, and game-speed modifiers are not modeled.
+
+Each city completes at most one unit per turn. Excess production carries into its next build, while idle turns add nothing. Units deploy on a free passable neighboring tile, preferably in friendly territory toward the opposing city. If deployment is blocked or the army already has **8 living units**, the completed build waits without accumulating more production. The queue holds **5 builds**, including the active one. Capture the enemy city to win; losing Otterhaven ends the battle. Losing every unit does not end the battle while your city can rebuild. Captured cities stop production, and restarting clears queues and armies.
+
+## Research and unit unlocks
+
+Manual production play has a compact **nine-technology tree** covering the supported units and ordinary improvements. Costs and prerequisite links use the installed base game's `Technologies.xml` and `Units.xml` at standard speed. Warriors, Slingers, and Builders are available immediately.
+
+| Technology | Science cost | Requires | Unit unlocked |
+| --- | --- | --- | --- |
+| Mining | 25 | None | Enables Bronze Working, The Wheel, and Masonry |
+| Animal Husbandry | 25 | None | Prerequisite for Archery |
+| Archery | 50 | Animal Husbandry | Archer |
+| Bronze Working | 80 | Mining | Spearman |
+| The Wheel | 80 | Mining | Heavy Chariot |
+| Masonry | 80 | Mining | Battering Ram |
+| Pottery | 25 | None | Prerequisite for Irrigation |
+| Irrigation | 50 | Pottery | Plantations and marsh clearing |
+| Sailing | 50 | None | Fishing Boats and builder embarkation |
+
+Both sides start researching **Mining**. Each capital receives **2 science**, plus **0.7 per citizen** and science from its city center and citizen-worked tiles. A population-1 city without tile science therefore starts at **2.7 science per turn**. Science advances once when you end the turn. The sidebar shows both sides' current technology, progress, science income, and estimated turns remaining. Campuses and constructible science buildings are not yet simulated.
+
+Press **T**, then **1–9** to choose a technology in the displayed order. Missing prerequisites and completed technologies cannot be selected. **P** switches back to production; the two menus share number keys. Switching research preserves work already invested in each technology. Completion unlocks its units, carries excess science forward, and automatically selects the next available technology; you can change that selection before ending the next turn. Completing research does not add a second science tick or build a unit immediately. Restarting clears both sides' research.
+
+This milestone covers technology research, unit production requirements, and the supported improvements' unlocks. It does not yet include the complete technology tree, eurekas, civics, unit upgrades, or unlocks for unimplemented buildings and advanced improvements. Scenario starting units remain available for custom battles; research gates new production. The fixed-squad trainer and the live Civ VI bridge retain their existing rules and APIs.
+
+`run_game.py` continues to train and replay the original fixed-squad siege environment; its observation/action schema and checkpoints are unchanged. The production game uses individual unit commands and structured observations so larger armies do not grow the learner's joint-action table. Headless access is available separately:
+
+```python
+from production_game import ProductionGame
+
+env = ProductionGame()
+state = env.reset(seed=7)
+env.select_research('animal_husbandry')  # First prerequisite for Archery.
+env.set_city_focus('food')  # Automatic citizen assignment; does not advance time.
+env.player_city.queue_unit('slinger')  # Available before researching technology.
+state, reward, done = env.step_unit(0, 'SPACE')  # Skip this unit only.
+state, reward, done = env.end_turn()  # Enemies act; research and production advance.
+print(state['cities'])  # Rates, progress, costs, queues, and turns remaining.
+print(env.player_city.population, env.player_city.worked_tiles)
+print(env.player_research.progress['animal_husbandry'])  # 2.7 science without tile science.
+# queue_unit('archer') is rejected until Archery has been completed.
+```
 
 ## Verification
 

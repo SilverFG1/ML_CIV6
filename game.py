@@ -2,6 +2,7 @@
 
 import collections
 from dataclasses import dataclass
+import heapq
 import itertools
 import math
 import random
@@ -10,17 +11,30 @@ import numpy as np
 
 import constants
 from economy import CityEconomy
-from class_hex import LAND_TYPES, YIELD_TYPES, HexMap, hex_distance, terrain_code
+from class_hex import LAND_TYPES, TERRAIN_CODES, YIELD_TYPES, HexMap, hex_distance, terrain_code
 from class_hex import hex_coords  # noqa: F401  Kept importable from game, where it used to live.
 
 
 @dataclass(frozen=True)
 class UnitSpec:
-    """Default combat profile for a unit type."""
+    """Combat profile and required production cost for a unit type."""
     strength: float
+    production_cost: int
     unit_class: str = 'melee'
     ranged_strength: float = 0
     attack_range: int = 1
+    base_moves: int = 2
+    flat_start_bonus: int = 0
+    prereq_tech: str | None = None
+    build_charges: int = 0
+
+    def __post_init__(self):
+        if isinstance(self.production_cost, bool) or not isinstance(self.production_cost, int) or self.production_cost <= 0:
+            raise ValueError('production_cost must be a positive integer')
+        for field, minimum in (('base_moves', 1), ('flat_start_bonus', 0), ('build_charges', 0)):
+            value = getattr(self, field)
+            if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+                raise ValueError(f'{field} must be an integer >= {minimum}')
 
     @property
     def ranged(self):
@@ -31,18 +45,26 @@ class UnitSpec:
         """Support units cannot attack or capture the city."""
         return self.unit_class == 'support'
 
+    @property
+    def civilian(self):
+        return self.unit_class == 'civilian'
+
 
 # New unit types use their Civ VI base strengths. Archers keep this project's
 # original 12/20 values.
 UNIT_SPECS = {
-    'warrior': UnitSpec(strength=20),
-    'spearman': UnitSpec(strength=25, unit_class='anti_cavalry'),
-    'heavy_chariot': UnitSpec(strength=28, unit_class='heavy_cavalry'),
-    'slinger': UnitSpec(strength=5, unit_class='ranged', ranged_strength=15, attack_range=1),
-    'archer': UnitSpec(strength=12, unit_class='ranged', ranged_strength=20, attack_range=2),
-    'battering_ram': UnitSpec(strength=0, unit_class='support'),
+    'warrior': UnitSpec(strength=20, production_cost=40),
+    'spearman': UnitSpec(strength=25, unit_class='anti_cavalry', production_cost=65, prereq_tech='bronze_working'),
+    'heavy_chariot': UnitSpec(strength=28, unit_class='heavy_cavalry', production_cost=65, flat_start_bonus=1,
+                              prereq_tech='the_wheel'),
+    'slinger': UnitSpec(strength=5, unit_class='ranged', ranged_strength=15, attack_range=1, production_cost=35),
+    'archer': UnitSpec(strength=12, unit_class='ranged', ranged_strength=20, attack_range=2, production_cost=60,
+                       prereq_tech='archery'),
+    'battering_ram': UnitSpec(strength=0, unit_class='support', production_cost=65, prereq_tech='masonry'),
+    'builder': UnitSpec(strength=0, unit_class='civilian', production_cost=50, attack_range=0, build_charges=3),
 }
-UNIT_TYPES = tuple(UNIT_SPECS)
+UNIT_TYPES = tuple(kind for kind, spec in UNIT_SPECS.items() if not spec.civilian)
+PRODUCTION_UNIT_TYPES = tuple(UNIT_SPECS)
 
 # Melee attacks deal this share of their damage to walls. A battering ram next
 # to the city restores full wall damage for the classes it supports.
@@ -284,7 +306,7 @@ class GameConfig:
         if any(not math.isfinite(s) or not 0 < s <= 100 for s in self.unit_strengths):
             raise ValueError('unit strengths must be finite and in (0, 100]')
         if self.unit_types and (len(self.unit_types) != self.unit_count
-                               or any(t not in UNIT_SPECS for t in self.unit_types)):
+                               or any(t not in UNIT_TYPES for t in self.unit_types)):
             raise ValueError(f'unit_types must name one of {", ".join(UNIT_TYPES)} for every unit')
         if self.unit_types and all(UNIT_SPECS[t].support for t in self.unit_types):
             raise ValueError('unit_types must include at least one unit that can attack')
@@ -375,13 +397,15 @@ class C_Sprite:
 class C_Unit(C_Sprite):
     damage_event, death_event = 'unit_damaged', 'unit_died'
 
-    def __init__(self, *args, strength_ranged=0, unit_type='warrior', **kwargs):
+    def __init__(self, *args, strength_ranged=0, unit_type='warrior', owner=constants.PLAYER_OWNER, **kwargs):
         if unit_type not in UNIT_SPECS:
             raise ValueError(f'Unknown unit type: {unit_type}')
         super().__init__(*args, **kwargs)
         self.strength_ranged = float(strength_ranged)
         self.unit_type = unit_type
+        self.owner = owner
         self.attack_range = UNIT_SPECS[unit_type].attack_range
+        self.build_charges = UNIT_SPECS[unit_type].build_charges
 
     @property
     def ranged(self):
@@ -390,6 +414,10 @@ class C_Unit(C_Sprite):
     @property
     def support(self):
         return UNIT_SPECS[self.unit_type].support
+
+    @property
+    def civilian(self):
+        return UNIT_SPECS[self.unit_type].civilian
 
     def move(self, dx, dy):
         if self.env is None:
@@ -482,6 +510,11 @@ class C_City(C_Sprite):
             self.hp = 0
             self.alive = False
             self.status = 'dead'
+            if self.env is not None and self.capture_event == 'city_captured':
+                for position in getattr(self, 'territory', self.env.map.grid):
+                    cell = self.env.map.grid[position]
+                    if cell.owner == constants.DEFENDER_OWNER:
+                        cell.owner = constants.PLAYER_OWNER
             self._event(self.capture_event)
 
 
@@ -554,7 +587,7 @@ class Game:
         self._renderer = None
         self.quit = False
         self.units = []
-        self.cities = []
+        self._cities = []
         self.capital = None
         self.raiders = []
         self.economy = None
@@ -564,11 +597,21 @@ class Game:
         self._done = False
         self._valid_cache_key = None
         self._route_cache = {}
+        self._path_costs = None
+
+    @property
+    def cities(self):
+        return self._cities
 
     @property
     def city(self):
         """The first enemy city (the enemy capital); single-city callers use this."""
-        return self.cities[0] if self.cities else None
+        return self._cities[0] if self._cities else None
+
+    @city.setter
+    def city(self, city):
+        # Production mode replaces the enemy capital after the shared map reset.
+        self._cities = [city] if city is not None else []
 
     @property
     def objects(self):
@@ -690,7 +733,7 @@ class Game:
                              unit_type=self.unit_types[i], strength_ranged=specs[i].ranged_strength)
                       for i, pos in enumerate(start_positions)]
         # Every enemy city shares the scenario's strength, walls and buildings.
-        self.cities = [C_City(*position, name_instance=CITY_NAMES[i], strength=c.city_strength,
+        self._cities = [C_City(*position, name_instance=CITY_NAMES[i], strength=c.city_strength,
                               wall_hp=c.wall_hp, strength_ranged=c.ranged_strength,
                               ranged_combat=c.ranged_strength > 0, heal=c.city_heals, env=self,
                               buildings=c.buildings, walls=c.walls)
@@ -698,6 +741,10 @@ class Game:
         self.capital = (C_Capital(*home, name_instance=PLAYER_CAPITAL_NAME, strength=c.capital_strength, env=self)
                         if home is not None else None)
         self.raiders = []
+        for city in self._cities:
+            city.territory = self.map.claim_territory(city.position, constants.DEFENDER_OWNER)
+        if self.capital is not None:
+            self.capital.territory = self.map.claim_territory(self.capital.position, constants.PLAYER_OWNER)
         # The economy runs in the enemy capital, the first city.
         self.economy = (CityEconomy(self, c.city_population, c.build_queue or DEFAULT_BUILD_QUEUE, BUILD_COSTS)
                         if c.economy else None)
@@ -707,6 +754,7 @@ class Game:
         self._done = self.quit = False
         self._valid_cache_key = None
         self._route_cache = {}
+        self._path_costs = None
         return self.observe()
 
     def game_initialize(self, ep_number=0, seed=None):
@@ -721,7 +769,7 @@ class Game:
         """Legal joint actions account for moves executed earlier in the turn."""
         if self.city is None:
             raise RuntimeError('Call reset before using the environment')
-        terrain = tuple(cell.terrain_type for cell in self.map.grid.values())
+        terrain = tuple(cell.rule_key for cell in self.map.grid.values())
         key = (tuple((u.position, u.alive) for u in self.units),
                tuple((city.position, city.alive) for city in self.cities),
                tuple((raider.position, raider.alive) for raider in self.raiders), terrain)
@@ -914,7 +962,7 @@ class Game:
             return
         slot = next((i for i, r in enumerate(self.raiders) if not r.alive), len(self.raiders))
         raider = C_Raider(*min(sites)[2], name_instance=f'Raider {slot + 1}',
-                          strength=self.config.raider_strength, env=self)
+                          strength=self.config.raider_strength, owner=constants.DEFENDER_OWNER, env=self)
         if slot == len(self.raiders):
             self.raiders.append(raider)
         else:
@@ -1078,13 +1126,49 @@ class Game:
                 values.extend([float(blocked), 0.0 if blocked else (cell.movement_cost - 1) / 2,
                                0.0 if blocked else cell.defense_bonus / 6])
         else:
-            values.extend(terrain_code(cell) / 2 for cell in cells)
+            values.extend(self._training_terrain_code(cell) / 2 for cell in cells)
         if c.river_count:
             values.extend(float(flag) for y in range(c.height) for x in range(c.width)
                           for flag in self.map.river_flags((x, y)))
         if self.economy is not None:
             values.extend(self.economy.observation(BUILD_ITEMS))
         return np.asarray(values, dtype=float)
+
+    @staticmethod
+    def _training_terrain_code(cell):
+        # Saved raw Q-tables distinguish only grass, wooded grass and mountains.
+        if cell.resource_type is not None or cell.improvement_type is not None:
+            raise ValueError('The fixed-squad trainer cannot encode resources/improvements; use ProductionGame')
+        if cell.terrain_id == 'TERRAIN_GRASS':
+            if cell.feature_type is None:
+                return TERRAIN_CODES['GRASSLAND']
+            if cell.feature_type == 'FEATURE_FOREST':
+                return TERRAIN_CODES['FOREST']
+        if (cell.terrain_id == 'TERRAIN_GRASS_MOUNTAIN' and cell.feature_type is None) or cell.terrain_type == 'EDGE':
+            return TERRAIN_CODES['MOUNTAIN']
+        raise ValueError('The fixed-squad trainer cannot encode this terrain/feature; use ProductionGame for base terrain maps')
+
+    def _distances(self):
+        """Movement costs to the enemy capital, retained for legacy callers."""
+        key = (self.city.position, tuple(cell.rule_key for cell in self.map.grid.values()),
+               frozenset(self.map.rivers))
+        if self._path_costs is not None and self._path_costs[0] == key:
+            return self._path_costs[1]
+        costs = {self.city.position: 0}
+        pending = [(0, self.city.position)]
+        while pending:
+            cost, pos = heapq.heappop(pending)
+            if cost != costs[pos]:
+                continue
+            for neighbor in self.map.grid[pos].get_neighbors(self.map.grid):
+                if neighbor.block_path:
+                    continue
+                new_cost = cost + self.map.movement_cost(neighbor.index, pos)
+                if new_cost < costs.get(neighbor.index, float('inf')):
+                    costs[neighbor.index] = new_cost
+                    heapq.heappush(pending, (new_cost, neighbor.index))
+        self._path_costs = key, costs
+        return costs
 
     def target_city(self):
         """The city the squad focuses on: the weakest, then the closest to the squad."""
@@ -1105,7 +1189,7 @@ class Game:
 
     def _adjacency(self):
         """Passable neighbors of every passable tile, cached for the current terrain."""
-        terrain = tuple(cell.terrain_type for cell in self.map.grid.values())
+        terrain = tuple(cell.rule_key for cell in self.map.grid.values())
         cached = self._route_cache.get('adjacency')
         if cached is None or cached[0] != terrain:
             grid = self.map.grid
@@ -1453,6 +1537,7 @@ class Game:
 
 
 if __name__ == '__main__':
-    env = Game(human=True, render=True)
+    from production_game import ProductionGame
+    env = ProductionGame(human=True, render=True)
     env.reset()
     env.game_main_loop()

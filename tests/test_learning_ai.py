@@ -1,6 +1,7 @@
 """Regression checks for legal-action learning and checkpoint continuation."""
 
 import json
+import os
 import random
 import tempfile
 import unittest
@@ -254,6 +255,86 @@ class LearningAgentTests(unittest.TestCase):
                     agent.save(path)
             self.assertEqual(before, path.read_bytes())
             self.assertEqual(list(Path(folder).iterdir()), [path])
+
+    def test_checkpoint_save_recovers_from_windows_sharing_locks(self):
+        agent = self.make_agent()
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as folder:
+            path = Path(folder) / "model.json"
+            agent.save(path)
+            agent.finish_episode()
+            real_replace = os.replace
+            locks = iter((32, 33))
+
+            def replace_after_locks(source, destination):
+                winerror = next(locks, None)
+                if winerror is not None:
+                    error = PermissionError("file is in use")
+                    error.winerror = winerror
+                    raise error
+                return real_replace(source, destination)
+
+            with patch("learning_ai.os.replace", side_effect=replace_after_locks), \
+                    patch("learning_ai.time.sleep"):
+                agent.save(path)
+
+            restored = QLearningAgent.load(path)
+            self.assertEqual(restored.episodes_trained, 1)
+            self.assertEqual(restored.rng.getstate(), agent.rng.getstate())
+            self.assertEqual(list(Path(folder).iterdir()), [path])
+
+    def test_persistent_windows_lock_preserves_previous_checkpoint(self):
+        agent = self.make_agent()
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as folder:
+            path = Path(folder) / "model.json"
+            agent.save(path)
+            before = path.read_bytes()
+            error = PermissionError("file is still in use")
+            error.winerror = 32
+            with patch("learning_ai.os.replace", side_effect=error) as replace, \
+                    patch("learning_ai.time.sleep"):
+                with self.assertRaises(PermissionError) as raised:
+                    agent.save(path)
+            self.assertIs(raised.exception, error)
+            self.assertGreater(replace.call_count, 1)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(list(Path(folder).iterdir()), [path])
+
+    def test_checkpoint_save_does_not_retry_access_denied(self):
+        agent = self.make_agent()
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as folder:
+            path = Path(folder) / "model.json"
+            agent.save(path)
+            before = path.read_bytes()
+            error = PermissionError("access denied")
+            error.winerror = 5
+            with patch("learning_ai.os.replace", side_effect=error) as replace, \
+                    patch("learning_ai.time.sleep") as sleep:
+                with self.assertRaises(PermissionError):
+                    agent.save(path)
+            replace.assert_called_once()
+            sleep.assert_not_called()
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_locked_temp_cleanup_does_not_hide_save_failure(self):
+        agent = self.make_agent()
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as folder:
+            path = Path(folder) / "model.json"
+            agent.save(path)
+            before = path.read_bytes()
+            agent.finish_episode()
+            save_error = OSError("original save failure")
+            cleanup_error = PermissionError("temporary file is in use")
+            cleanup_error.winerror = 32
+            with patch("learning_ai.os.replace", side_effect=save_error), \
+                    patch("learning_ai.Path.unlink", side_effect=cleanup_error), \
+                    patch("learning_ai.time.sleep"):
+                with self.assertRaises(OSError) as raised:
+                    agent.save(path)
+            self.assertIs(raised.exception, save_error)
+            self.assertIn("Temporary file could not be removed", " ".join(save_error.__notes__))
+            self.assertEqual(path.read_bytes(), before)
+            temporary_path, = Path(folder).glob(".model.json.*.tmp")
+            self.assertEqual(QLearningAgent.load(temporary_path).episodes_trained, 1)
 
     def test_invalid_save_does_not_replace_checkpoint(self):
         agent = self.make_agent()

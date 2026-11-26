@@ -5,7 +5,7 @@ a = Analysis(
     ['run_game.py'],
     pathex=[],
     binaries=[],
-    datas=[('data', 'data')],
+    datas=[('data', 'data'), ('civ6_bridge/data/terrain_types.json', 'civ6_bridge/data')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

@@ -4,7 +4,8 @@ import unittest
 
 import numpy as np
 
-from class_hex import hex_distance
+import constants
+from class_hex import YIELD_TYPES, hex_distance, neighbor_positions
 from economy import border_cost, growth_multiplier, growth_threshold
 from game import BUILD_ITEMS, Game, GameConfig
 
@@ -70,9 +71,10 @@ class EconomyTests(unittest.TestCase):
         self.assertEqual(env.economy.housing(), 7)
 
     def test_city_centre_has_minimum_yields_and_citizens_work_the_best_tiles(self):
-        env = self.make_env()
+        env = self.make_env(hills_density=.1)
         env.map.grid[env.city.position].set_terrain('DESERT')
-        self.assertEqual(env.economy.center_yields(), {'food': 2, 'production': 1})
+        self.assertEqual(env.economy.center_yields(),
+                         {kind: {'food': 2, 'production': 1}.get(kind, 0) for kind in YIELD_TYPES})
         ring = self.set_ring(env, ['GRASSLAND', 'PLAINS_HILLS', 'MOUNTAIN', 'DESERT', 'COAST', 'TUNDRA'])
         env.map.grid[ring[1]].set_feature('FOREST')
         self.assertEqual(env.economy.worked_tiles(), [ring[1]])  # 1 food, 3 production
@@ -83,7 +85,7 @@ class EconomyTests(unittest.TestCase):
         self.assertEqual(env.economy.yields(), {'food': 4, 'production': 1})
 
     def test_citizens_trade_production_for_food_rather_than_starve(self):
-        env = self.make_env(city_population=3)
+        env = self.make_env(city_population=3, hills_density=.1)
         ring = self.set_ring(env, ['PLAINS', 'PLAINS', 'PLAINS', 'GRASSLAND', 'GRASSLAND', 'GRASSLAND'])
         for position in ring[:3]:
             env.map.grid[position].set_feature('FOREST')  # 1 food, 2 production: the highest score.
@@ -94,7 +96,7 @@ class EconomyTests(unittest.TestCase):
         self.assertNotIn('city_starved', [e['type'] for e in self.wait(env)])
 
     def test_a_city_that_cannot_feed_itself_shrinks(self):
-        env = self.make_env(city_population=2)
+        env = self.make_env(city_population=2, hills_density=.1)
         ring = self.set_ring(env, ['DESERT'] * 6)
         events = self.wait(env)
         self.assertEqual(env.economy.population, 1)
@@ -142,7 +144,7 @@ class EconomyTests(unittest.TestCase):
         self.assertIsNone(env.economy.current_build())
 
     def test_culture_claims_the_best_nearby_tile(self):
-        env = self.make_env(buildings=('monument',), build_queue=('granary',))
+        env = self.make_env(buildings=('monument',), build_queue=('granary',), hills_density=.1)
         self.assertEqual(len(env.economy.territory), 7)
         best = env.economy.border_candidates()[0]
         env.map.grid[best].set_terrain('PLAINS_HILLS')
@@ -153,6 +155,36 @@ class EconomyTests(unittest.TestCase):
         self.assertEqual(len(env.economy.territory), 8)
         self.assertIn({'type': 'border_expanded', 'object': 'Ottertopia', 'tile': list(best)}, events)
         self.assertLessEqual(max(hex_distance(p, env.city.position) for p in env.economy.territory), 3)
+
+    def test_expanded_borders_have_ownership_and_transfer_with_the_captured_city(self):
+        env = self.make_env()
+        economy = env.economy
+        self.assertIs(economy.territory, env.city.territory)
+        expanded = economy.border_candidates()[0]
+        self.assertIsNone(env.map.grid[expanded].owner)
+        economy._expand(border_cost(economy.tiles_acquired))
+        self.assertIn(expanded, env.city.territory)
+        self.assertEqual(env.map.grid[expanded].owner, constants.DEFENDER_OWNER)
+        env.city.take_damage(1000)
+        self.assertTrue(all(env.map.grid[p].owner == constants.PLAYER_OWNER for p in economy.territory))
+
+    def test_border_growth_does_not_claim_other_city_or_player_capital_tiles(self):
+        env = self.make_env(width=5, height=5, city_count=2, player_capital=True)
+        economy = env.economy
+        other = env.cities[1]
+        protected = other.territory | env.capital.territory
+        adjacent = {q for p in economy.territory for q in neighbor_positions(p)}
+        self.assertTrue(other.territory & adjacent)
+        self.assertTrue(env.capital.territory & adjacent)
+        before = {p: env.map.grid[p].owner for p in protected}
+        self.assertFalse(protected & set(economy.border_candidates()))
+        for _ in range(len(env.map.grid)):
+            economy._expand(border_cost(economy.tiles_acquired))
+        self.assertGreater(economy.tiles_acquired, 0)
+        self.assertFalse(protected & economy.territory)
+        self.assertEqual({p: env.map.grid[p].owner for p in protected}, before)
+        env.city.take_damage(1000)
+        self.assertEqual({p: env.map.grid[p].owner for p in protected}, before)
 
     def test_observation_adds_city_features_only_with_the_economy(self):
         plain = Game(config=GameConfig(unit_count=1), seed=7)

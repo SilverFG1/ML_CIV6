@@ -217,7 +217,8 @@ class CityTests(unittest.TestCase):
         capital = found(env, 0, (2, 2))
         yields = env.city_yields(capital)
         # Grassland centre (2 food, raised to 1 production), one grassland tile, the Palace, half a science.
-        self.assertEqual(yields, {'food': 4, 'production': 3, 'science': 2.5, 'gold': 5, 'culture': 1})
+        self.assertEqual(yields, {'food': 4, 'production': 3, 'science': 2.5, 'gold': 5, 'culture': 1,
+                                  'faith': 0})
         other = found(env, 0, (7, 2))
         env.players[0].routes.append((capital.id, other.id))
         routed = env.city_yields(capital)

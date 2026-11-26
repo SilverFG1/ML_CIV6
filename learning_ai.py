@@ -13,6 +13,7 @@ import numbers
 import os
 import random
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -58,6 +59,17 @@ EMPIRE_TILE_GROUPS = {
     "trader": (),
 }
 EMPIRE_TILE_GROUPS = {kind: (DECISION_KINDS[kind].features,) + groups for kind, groups in EMPIRE_TILE_GROUPS.items()}
+
+
+def _retry_windows_file_lock(operation, *args, **kwargs):
+    """Allow a short-lived Windows sharing lock to clear before failing."""
+    for delay in (0.1, 0.2, 0.4, 0.8, 1.6, None):
+        try:
+            return operation(*args, **kwargs)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) not in (32, 33) or delay is None:
+                raise
+            time.sleep(delay)
 
 
 def _integer(value, name, minimum=0):
@@ -109,10 +121,14 @@ def _save_payload(payload, path):
             handle.write(serialized)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary_path, path)
-    finally:
-        if temporary_path is not None and temporary_path.exists():
-            temporary_path.unlink()
+        _retry_windows_file_lock(os.replace, temporary_path, path)
+    except BaseException as exc:
+        if temporary_path is not None:
+            try:
+                _retry_windows_file_lock(temporary_path.unlink, missing_ok=True)
+            except OSError as cleanup_error:
+                exc.add_note(f"Temporary file could not be removed: {temporary_path}: {cleanup_error}")
+        raise
 
 
 def _read_checkpoint(path):

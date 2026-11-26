@@ -15,6 +15,8 @@ COLOR_RED = (210, 60, 60)
 COLOR_PURPLE = (184, 157, 207)
 COLOR_LIGHT_GREY = (225, 225, 225)
 COLOR_DEFAULT_BG = (28, 39, 48)
+PLAYER_OWNER = 'player'
+DEFENDER_OWNER = 'defender'
 
 DIRECTIONS = ('NE', 'E', 'SE', 'SW', 'W', 'NW', 'SPACE')
 directions = list(DIRECTIONS)

@@ -5,7 +5,7 @@ import random
 import unittest
 from pathlib import Path
 
-from class_hex import FEATURES, TERRAINS, HexCell, HexMap, terrain_code
+from class_hex import FEATURES, TERRAINS, YIELD_TYPES, HexCell, HexMap, terrain_code
 
 CATALOG = Path(__file__).resolve().parents[1] / 'civ6_bridge' / 'data' / 'terrain_types.json'
 
@@ -23,7 +23,7 @@ class TerrainTests(unittest.TestCase):
             name, spec = simulated[civ6_type]
             with self.subTest(terrain=name):
                 cell = HexCell((0, 0), name)
-                self.assertEqual(cell.yields, catalog_yields(entry))
+                self.assertEqual(cell.yields, dict.fromkeys(YIELD_TYPES, 0) | catalog_yields(entry))
                 self.assertEqual(spec.impassable, entry['impassable'])
                 self.assertEqual(spec.water, entry['is_water'])
                 self.assertEqual(spec.elevation == 'HILLS', entry['is_hills'])
@@ -43,8 +43,8 @@ class TerrainTests(unittest.TestCase):
                          [(1, 0, False), (2, 3, False)])
         self.assertTrue(mountain.block_path)
         self.assertEqual([terrain_code(c) for c in (grass, forest, mountain, HexCell((0, 0), 'EDGE'))], [0, 1, 2, 2])
-        self.assertEqual(forest.yields, {'food': 2, 'production': 1})
-        self.assertEqual(mountain.yields, {})
+        self.assertEqual(forest.yields, dict.fromkeys(YIELD_TYPES, 0) | {'food': 2, 'production': 1})
+        self.assertEqual(mountain.yields, dict.fromkeys(YIELD_TYPES, 0))
         forest.set_terrain('GRASSLAND')
         self.assertIsNone(forest.feature)
 
@@ -55,7 +55,7 @@ class TerrainTests(unittest.TestCase):
             with self.subTest(terrain=name), self.assertRaises(ValueError):
                 HexCell((0, 0), name).set_feature('FOREST')
         with self.assertRaises(ValueError):
-            HexCell((0, 0)).set_feature('JUNGLE')
+            HexCell((0, 0)).set_feature('UNKNOWN_FEATURE')
         with self.assertRaises(ValueError):
             HexCell((0, 0), 'LAVA')
 
@@ -64,7 +64,7 @@ class TerrainTests(unittest.TestCase):
         cell.reshape(elevation='HILLS')
         self.assertEqual((cell.terrain_type, cell.feature), ('GRASSLAND_HILLS', 'FOREST'))
         self.assertEqual((cell.movement_cost, cell.defense_bonus), (3, 6))
-        self.assertEqual(cell.yields, {'food': 2, 'production': 2})
+        self.assertEqual(cell.yields, dict.fromkeys(YIELD_TYPES, 0) | {'food': 2, 'production': 2})
         cell.reshape(land_type='TUNDRA')
         self.assertEqual((cell.terrain_type, cell.feature), ('TUNDRA_HILLS', 'FOREST'))
         cell.reshape(land_type='DESERT')

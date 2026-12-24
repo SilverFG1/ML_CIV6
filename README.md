@@ -484,18 +484,18 @@ The odds are the exact chances that an attack succeeds and that the retaliation 
 
 Held-out results over 100 evaluation games (seeds 100007–100106) against the heuristic rival with default settings (14×13 map, 100 turns, online speed, normal difficulty). "Learned" was trained for 500 episodes, on training seeds 1–3 for continents and seed 1 for islands; ties at the turn limit count as neither a win nor a loss.
 
-These results were measured before a fix to the housing growth rule, which slowed cities with fractional housing (the half houses from improvements) too early: a city of 4 with 5.5 housing grew at a quarter of the full rate. The learned rows have not been re-measured. Re-running the heuristic and random rows on the same seeds after the fix raised the heuristic's average population from 28.1 to 30.7 on continents and from 26.6 to 29.7 on islands, and its score and the rival's by 3–4 points; its win rate moved within noise (56% and 44%), and random play barely changed.
-
 | Map | Policy | Wins | Losses | Score | Rival score | Cities | Population | Gold left |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| continents | learned (3 seeds) | 17%, 20%, 19% | 82%, 78%, 80% | 81.7, 83.2, 85.2 | 97.7–98.4 | 4.8–5.0 | 22.5–23.7 | 164–227 |
-| continents | heuristic | 55% | 44% | 99.4 | 97.4 | 5.6 | 28.1 | 105 |
-| continents | random | 0% | 100% | 41.3 | 101.0 | 2.0 | 7.3 | 71 |
-| islands | learned | 17% | 82% | 80.9 | 97.2 | 4.5 | 21.6 | 323 |
-| islands | heuristic | 48% | 49% | 94.8 | 96.7 | 4.8 | 26.6 | 105 |
-| islands | random | 0% | 100% | 50.5 | 109.4 | 2.4 | 9.8 | 58 |
+| continents | learned (3 seeds) | 1%, 1%, 2% | 99%, 99%, 98% | 50.8, 54.9, 62.5 | 123.2–129.9 | 2.1–2.9 | 10.8–15.3 | 152–156 |
+| continents | heuristic | 48% | 52% | 93.9 | 99.6 | 5.3 | 27.4 | 88 |
+| continents | random | 2% | 98% | 22.5 | 70.1 | 0.9 | 3.6 | 45 |
+| islands | learned | 13% | 84% | 88.7 | 107.4 | 4.4 | 25.1 | 194 |
+| islands | heuristic | 48% | 47% | 98.5 | 100.4 | 4.8 | 29.4 | 103 |
+| islands | random | 0% | 100% | 51.2 | 117.5 | 2.3 | 9.8 | 49 |
 
-The learned policy plays a whole civilization: it expands to about five cities, researches nearly all 15 technologies, improves tiles, trades and fights, and wins about one game in five against the heuristic. That is far better than random play but still below the heuristic it learns from, which wins about half its games against an identical rival. The heuristic's roughly even record against itself is consistent with the mirrored map and alternating turn order being fair. The learned cities grow more slowly (about 23 citizens against 28), and the learner still ends with more unspent gold.
+The learned policy plays a whole civilization: it founds cities, researches most of the 15 technologies, improves tiles, trades and fights. On islands it wins about one game in eight against the heuristic. On continents, where the two sides meet early, it almost never wins, although it scores more than twice as much as random play. The heuristic hunts exposed civilians: it takes about 14 from the learner in a game, and the learner takes two or three from it. The learner hunts in under 2% of its land orders, because no feature shows it a civilian that it could capture. In a trial with one such feature, trained and evaluated in the same way, it won 31%, 37% and 36% of games on continents and 19% on islands. This version leaves that feature out, because existing empire checkpoints would have to be retrained.
+
+The heuristic wins about half its games against an identical rival, which is consistent with the mirrored map and alternating turn order being fair. Random play often loses its settler to the rival before founding a city: that ended 37 of its 100 games on continents within 20 turns.
 
 How the learner got here, measured on held-out games against the heuristic rival:
 
@@ -504,7 +504,8 @@ How the learner got here, measured on held-out games against the heuristic rival
 - Leaving each entity's own successor out of its target did not change these results by itself. It removes a feedback loop in which a unit that holds still keeps an overestimate alive.
 - The demonstration margin raised wins to 9–11 of 30 (scores 83–89) with a margin of 1.0, and to 14–16% of 100 games after 1,000 episodes. With a margin of 0.5, wins were 2–10 of 30, or 5–10 of 30 with half of all episodes as demonstrations.
 - Labelling the learner's own states with the heuristic's choices raised wins on continents to 23–30% after 500 episodes (14% on islands), against the heuristic as it then was, which spent gold only on settlers, builders and emergency defenders. That learner ended games with 540–680 unspent gold.
-- With the heuristic also spending its surplus gold, the rival grew stronger, and the learner still hoarded about 580 gold, because a city's features did not show its treasury. The treasury feature brought unspent gold down to 164–227, giving the results above.
+- With the heuristic also spending its surplus gold, the rival grew stronger, and the learner still hoarded about 580 gold, because a city's features did not show its treasury. The treasury feature brought unspent gold down to 164–227, and the learner won 17–20% of games on continents and 17% on islands.
+- Hunting units used to stop beside civilians instead of capturing them. Fixing that changed the results little by itself, but the heuristic now also hunts exposed civilians, which makes it far stronger: it wins 93% of games on continents and 64% on islands against the same heuristic without that rule (200 games each). Re-measured just before these changes, the learner won 10–21% of games on continents and 19% on islands; it now wins the 1–2% and 13% above.
 
 Each learned evaluation takes the greedy policy, without the heuristic. A training episode takes about 0.6 seconds.
 

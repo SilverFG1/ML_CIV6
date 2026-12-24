@@ -5,7 +5,8 @@ economic buildings its technologies allow, keeps one defender per city and
 answers threats, then masses an army (with a battering ram against walls and
 archers for support) and besieges the nearest rival city. Melee units only
 assault a city when the retaliation is unlikely to kill them or a capture is
-likely.
+likely. Any land unit, defenders included, leaves what it is doing to capture
+an exposed civilian nearby.
 """
 
 import empire_rules as R
@@ -21,6 +22,8 @@ BUILDUP_TURN = 30
 # A melee assault on a city needs this capture chance, or a death chance below the risk limit.
 ASSAULT_CAPTURE = .5
 ASSAULT_RISK = .15
+# A land unit goes after a civilian it can capture within this many tiles before anything else.
+HUNT_RANGE = 8
 # Gold kept back for emergencies; anything above it buys whatever a city is building.
 GOLD_RESERVE = TREASURY_RESERVE
 MELEE_PREFERENCE = ('horseman', 'swordsman', 'heavy_chariot', 'spearman', 'warrior')
@@ -229,6 +232,8 @@ def _trader(env, plan, decision, rng):
 def _land(env, plan, decision, rng):
     unit = next(u for u in env.units if u.id == decision.entity)
     names = _names(decision)
+    if unit.hp >= 40 and 'hunt' in names and _civilian_near(env, unit):
+        return 'hunt'
     in_city = env.city_at.get(unit.position)
     home = in_city is not None and in_city.owner == plan.owner
     best = env.best_attack(unit)
@@ -262,6 +267,17 @@ def _land(env, plan, decision, rng):
     if _escort_needed(env, plan, unit) and 'escort' in names:
         return 'escort'
     return 'garrison' if 'garrison' in names and not home else 'fortify'
+
+
+def _civilian_near(env, unit):
+    """Whether a hunt by unit would go after a civilian within HUNT_RANGE tiles."""
+    def near(other):
+        return (other.owner != unit.owner and not other.spec.military
+                and hex_distance(other.position, unit.position) <= HUNT_RANGE)
+    if not any(near(other) for other in env.units):
+        return False  # Finding the target takes a search of the map.
+    target = env.hunt_target(unit)
+    return target is not None and near(target)
 
 
 def _escort_needed(env, plan, unit):

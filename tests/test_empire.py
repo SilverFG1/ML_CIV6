@@ -8,6 +8,7 @@ import empire_rules as R
 from class_hex import hex_distance
 from empire import (ALL_MOVES, DECISION_KINDS, OPTION_INDEX, City, Decision, EmpireConfig, EmpireGame,
                     combat_damage)
+from empire_policy import HUNT_RANGE
 from game import damage_at_least
 
 
@@ -804,6 +805,60 @@ class HuntTests(unittest.TestCase):
         self.assertEqual((ram.position, builder.position, builder.owner), ((6, 4), (4, 4), 1))
 
 
+class HeuristicHuntTests(unittest.TestCase):
+    """When the rule-based policy sends a land unit after a civilian."""
+
+    def setUp(self):
+        env = self.env = blank(make_game(width=14, height=13))
+        found(env, 0, (2, 2))
+        found(env, 1, (11, 11))
+        self.guard = env._add_unit(0, 'warrior', (2, 2))
+
+    def choice(self, unit):
+        """The heuristic's order for one of player 0's land units."""
+        env = self.env
+        env._decisions = env._build_decisions(0)
+        actions = zip(env.observe(), env.guided_action(random.Random(0)))
+        return next(DECISION_KINDS['land'].options[index] for decision, index in actions
+                    if decision.kind == 'land' and decision.entity == unit.id)
+
+    def test_a_guard_leaves_its_city_for_an_exposed_civilian(self):
+        env, guard = self.env, self.guard
+        self.assertEqual(self.choice(guard), 'fortify')
+        builder = env._add_unit(1, 'builder', (6, 4))
+        for _ in range(3):
+            self.assertEqual(self.choice(guard), 'hunt')
+            hunt(env, guard)
+        self.assertEqual((guard.position, builder.owner), ((6, 4), 0))
+        self.assertEqual(self.choice(guard), 'garrison')
+
+    def test_capturing_a_civilian_comes_before_other_duties(self):
+        env, guard = self.env, self.guard
+        env._add_unit(0, 'settler', (3, 4))
+        self.assertEqual(self.choice(guard), 'escort')
+        soldier = env._add_unit(1, 'warrior', (5, 2))
+        self.assertEqual(self.choice(guard), 'fortify')
+        env._add_unit(1, 'settler', (4, 2))
+        self.assertEqual(self.choice(guard), 'hunt')
+        env._relocate(soldier, (3, 2))  # Now the soldier is what a hunt would go after.
+        self.assertNotEqual(self.choice(guard), 'hunt')
+
+    def test_the_heuristic_leaves_civilians_it_cannot_capture_alone(self):
+        env, guard = self.env, self.guard
+        builder = env._add_unit(1, 'builder', (6, 4))
+        self.assertEqual(self.choice(guard), 'hunt')
+        guard.hp = 39  # Too hurt.
+        self.assertEqual(self.choice(guard), 'fortify')
+        guard.hp = 40
+        self.assertEqual(self.choice(guard), 'hunt')
+        env._relocate(builder, (11, 6))  # Too far.
+        self.assertGreater(hex_distance(guard.position, builder.position), HUNT_RANGE)
+        self.assertEqual(self.choice(guard), 'fortify')
+        env._relocate(builder, (6, 4))
+        env._add_unit(1, 'spearman', (6, 4))  # Escorted.
+        self.assertEqual(self.choice(guard), 'fortify')
+
+
 class CombatTests(unittest.TestCase):
     def setUp(self):
         self.env = blank(make_game())
@@ -981,8 +1036,8 @@ class GameTests(unittest.TestCase):
     def test_the_turn_limit_decides_by_score_and_ties_are_timeouts(self):
         env = make_game(turn_limit=10)
         done = False
-        while not done:
-            _, reward, done = act(env, holding)
+        while not done:  # Found a city first: the rival would capture a settler left alone, which ends the game.
+            _, reward, done = act(env, lambda d: 'found' if 'found' in options(d) else holding(d))
         self.assertEqual(env.turn_number, 10)
         self.assertEqual(env.last_info['outcome'], 'timeout' if env.score(0) == env.score(1) else
                          'win' if env.score(0) > env.score(1) else 'loss')

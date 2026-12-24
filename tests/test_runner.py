@@ -142,6 +142,26 @@ class RunnerTests(unittest.TestCase):
         reversed_results = run_game.compare_policies(agent, args, policies=list(reversed(summaries)), verbose=False)
         self.assertEqual(summaries, reversed_results)
 
+    def test_each_evaluated_policy_has_its_own_random_stream(self):
+        args = self.args("--no-save", "--eval-guidance")
+        agent = self.make_agent(args)
+        first_draws = {}
+
+        def spy(*positional, **options):
+            probe = random.Random()
+            probe.setstate(options["rng"].getstate())
+            first_draws[options["policy"], options["seed"]] = probe.random()
+            return run_episode(*positional, **options)
+
+        run_episode = run_game.run_episode
+        with patch.object(run_game, "run_episode", spy):
+            run_game.compare_policies(agent, args, verbose=False)
+        seeds = (args.eval_seed, args.eval_seed + 1)
+        self.assertEqual(set(first_draws), {(policy, seed) for seed in seeds
+                                            for policy in ("learned", "heuristic", "random", "guided")})
+        games = [random.Random(seed).random() for seed in seeds]  # The game seeds its own stream with the scenario.
+        self.assertEqual(len({*first_draws.values(), *games}), len(first_draws) + len(games))
+
     def test_curriculum_absolute_offsets_and_difficulty_presets(self):
         for difficulty, strength in run_game.DIFFICULTY_STRENGTHS.items():
             args = self.args("--difficulty", difficulty)
@@ -218,6 +238,23 @@ class RunnerTests(unittest.TestCase):
         with patch.object(no_save, "save") as save:
             run_game.train_agent(no_save, other)
         save.assert_not_called()
+
+    def test_evaluating_a_missing_model_is_an_error_that_creates_nothing(self):
+        missing = self.root / "typo.json"
+        command = ["--episodes", "0", "--max-steps", "4", "--eval-episodes", "1", "--model-path", str(missing),
+                   "--metrics-dir", str(self.root / "metrics")]
+        for extra in ((), ("--no-save",), ("--eval-policies", "heuristic", "--eval-guidance"), ("--eval-episodes", "0")):
+            with self.subTest(extra=extra), self.assertRaisesRegex(SystemExit, "typo.json"):
+                run_game.main([*command, *extra])
+        self.assertEqual(list(self.root.iterdir()), [])
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            run_game.main([*command, "--eval-policies", "heuristic", "random"])
+        self.assertIn("heuristic: wins", output.getvalue())
+        self.assertFalse(missing.exists())  # The baselines need no model, so none is left behind.
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            run_game.main([*command, "--fresh"])
+        self.assertIn("learned: wins", output.getvalue())
+        self.assertTrue(missing.exists())  # --fresh asks for a new model, trained or not.
 
     def test_best_checkpoint_uses_validation_seeds_and_preserves_rng(self):
         args = self.args("--save-best", "--validation-episodes", "2")
@@ -816,7 +853,7 @@ class EmpireRunnerTests(unittest.TestCase):
         self.assertEqual(own["city_strength"], 1.0)  # The column records the rival's bonus in empire mode.
 
     def test_empire_evaluation_reports_score_cities_and_research(self):
-        args = self.empire_args("--no-save", "--episodes", "0", "--eval-episodes", "2")
+        args = self.empire_args("--no-save", "--fresh", "--episodes", "0", "--eval-episodes", "2")
         agent = run_game.build_agent(args, random.Random(1))
         summaries = run_game.compare_policies(agent, args, verbose=False)
         self.assertEqual(set(summaries), {"learned", "heuristic", "random"})

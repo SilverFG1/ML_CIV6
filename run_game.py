@@ -366,6 +366,8 @@ def build_agent(args, rng):
     environments.
     """
     loaded = args.model_path.exists() and not args.fresh
+    if not (loaded or args.fresh or args.episodes) and ("learned" in args.eval_policies or args.eval_guidance):
+        raise ValueError(f"no model to evaluate at {args.model_path}; check --model-path, or train one with --episodes")
     agent = load_agent(args.model_path, rng=rng) if loaded else None
     if loaded and agent.observation_schema is not None:
         _validate_training_state(agent)
@@ -576,7 +578,12 @@ def run_episode(env, agent, episode_number, max_steps, train, render_delay_ms=0,
 
 
 def compare_policies(agent, args, *, count=None, seed=None, config=None, policies=None, render=False, verbose=True):
-    """Evaluate every policy on the same seeds without consuming training randomness."""
+    """Evaluate every policy on the same seeds without consuming training randomness.
+
+    The game seeds its random stream with the scenario seed. Each policy gets a
+    stream of its own, derived from its name and that seed, because reusing the
+    seed itself would make its choices repeat the draws that generated the map.
+    """
     count = args.eval_episodes if count is None else count
     seed = args.eval_seed if seed is None else seed
     config = args.config if config is None else config
@@ -594,7 +601,7 @@ def compare_policies(agent, args, *, count=None, seed=None, config=None, policie
             rows = []
             try:
                 for index in range(count):
-                    local_rng = random.Random(seed + index)
+                    local_rng = random.Random(f"{policy}:{seed + index}")
                     agent.rng = local_rng
                     result = run_episode(env, agent, index, args.max_steps, train=False,
                                          seed=seed + index, rng=local_rng, policy=policy,
@@ -811,7 +818,8 @@ def main(argv=None):
         if args.episodes:
             train_agent(agent, args)
         rows = agent.training_state.get("metrics", [])
-        if not args.no_save:
+        # Evaluating only the baselines needs no model, so it must not leave an untrained one behind.
+        if not args.no_save and (args.episodes or args.fresh or args.model_path.exists()):
             _save_checkpoint(agent, args, rows)
             print(f"saved model to {args.model_path}")
         evaluations = evaluate_agent(agent, args) if args.eval_episodes else {}

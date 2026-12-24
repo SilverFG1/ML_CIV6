@@ -67,6 +67,8 @@ Evaluate a saved model without further training:
 python run_game.py --episodes 0 --eval-episodes 100 --model-path runs/baseline/model.json --metrics-dir runs/evaluation
 ```
 
+With `--episodes 0` the model must already exist, so a mistyped `--model-path` is an error rather than a new, untrained model. Evaluating only the baselines (`--eval-policies heuristic random`) needs no model and saves none.
+
 By default, evaluation reports **learned**, **heuristic**, and **random** policies separately. Each sees the same scenario seeds, and each policy has an independent random stream. Learned evaluation uses the Q-table with guidance disabled, so its score measures the learner. Training can still use the heuristic, both to guide some exploratory moves and to play [demonstration episodes](#how-the-ai-works) that the learner learns from; `--demonstrations 0` turns off demonstrations, and `--no-guidance` turns off both. `--eval-policies learned heuristic` selects baselines to run, while `--eval-guidance` adds a separately labelled guided-policy result. `--eval-episodes 0` skips evaluation.
 
 Use `--save-best --validation-episodes 20` to also select a model using a fixed validation seed set. Validation uses `--validation-seed` (default 200007), independently of the final evaluation seed set (`--eval-seed`, default 100007). Keep final evaluation seeds reserved when comparing training settings.
@@ -531,7 +533,7 @@ Evaluation compares three policies: the **learned** squad policy, a rule-based *
 
 **The heuristic** uses the same combat odds. Units close in by the fewest turns, archers and slingers shoot when in range, and a melee attack is made only when the retaliation cannot kill the attacker while the city is encircled (a small risk is accepted while the city can still heal), unless a capture is nearly certain. Otherwise units heal in place, hold next to the city until enough of them stop it from healing, and wait outside a ranged city's reach until the squad closes up. Against several cities it takes them one at a time, and its fighting units turn back for a raider that could take the player's capital. During training it also guides a share of exploratory moves and plays the demonstrations.
 
-**Results.** Win rates over 100 held-out evaluation games (seeds 100007–100106) after 1,000 training episodes with default settings. "Learned" is the mean over training seeds 1–4, with the worst seed's rate in parentheses when it is lower. "Without demonstrations" is the same learner trained with `--demonstrations 0`, which reproduces the previous version exactly. "Original heuristic" is the rule-based policy this project shipped before; losses are shown where any occurred.
+**Results.** Win rates over 100 held-out evaluation games (seeds 100007–100106) after 1,000 training episodes with default settings. "Learned" is the mean over training seeds 1–4, with the worst seed's rate in parentheses when it is lower. "Without demonstrations" is the same learner trained with `--demonstrations 0`, which reproduces the previous version exactly. "Original heuristic" is the rule-based policy this project shipped before; losses are shown where any occurred. The siege results in this README were measured when a policy's random stream still started from its game's own seed. Evaluation now keeps the two apart, so re-running a row can change it by a few games in either direction.
 
 | Scenario | Settings | Learned | Without demonstrations | Heuristic | Original heuristic | Random |
 | --- | --- | --- | --- | --- | --- | --- |

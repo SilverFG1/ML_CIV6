@@ -490,6 +490,10 @@ class MovementTests(unittest.TestCase):
             env._reset_moves()
             env.travel(ram, [(6, 4)])
         self.assertEqual((ram.position, builder.owner), ((6, 4), 1))
+        env.map.grid[(3, 4)].set_terrain('COAST')
+        warrior = env._add_unit(0, 'warrior', (3, 4))
+        self.assertTrue(env.blocked(warrior, builder.position))  # Embarked.
+        self.assertFalse(env.blocked(warrior, builder.position, origin=(5, 4)))
 
 
 class NavalTests(unittest.TestCase):
@@ -724,6 +728,13 @@ class OrderTests(unittest.TestCase):
                 unit, safe, prey = self.scene((0, *hunter), (1, *near), (1, *far), **setting)
                 follow(self.env, unit, 'hunt', 6)
                 self.assertEqual((prey.owner, safe.owner, safe.hp), (0, 1, 100))
+
+    def test_hunting_units_stay_put_when_only_the_other_element_could_catch_a_civilian(self):
+        for hunter, start, civilian in (('warrior', (4, 2), (4, 4)), ('galley', (1, 4), (5, 2))):
+            with self.subTest(hunter=hunter):
+                unit, prey = self.scene((0, hunter, start), (1, 'builder', civilian), strait=True, known=('shipbuilding',))
+                follow(self.env, unit, 'hunt', 4)
+                self.assertEqual((unit.position, prey.owner), (start, 1))
 
     def test_land_units_that_cross_water_go_ashore_to_fight(self):
         crossing = {'strait': True, 'known': ('shipbuilding',)}

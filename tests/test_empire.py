@@ -62,6 +62,16 @@ def holding(decision):
     return None
 
 
+def hunt(env, unit, turns=1):
+    """Give unit the hunt order for some turns while everything else stands still; returns the tiles it stood on."""
+    trail = [unit.position]
+    for _ in range(turns):
+        env._reset_moves(unit.owner)
+        env._order(unit, unit.decision_kind, 'hunt')
+        trail.append(unit.position)
+    return trail
+
+
 class RulesTests(unittest.TestCase):
     def test_amenities_and_moods(self):
         self.assertEqual([R.amenities_required(n) for n in range(1, 8)], [0, 0, 1, 1, 2, 2, 3])
@@ -497,6 +507,20 @@ class NavalTests(unittest.TestCase):
         env.travel(warrior, [(3, 5)])
         self.assertFalse(env.embarked(warrior))
 
+    def test_embarked_units_land_before_they_attack(self):
+        env = self.env
+        found(env, 0, (1, 1))
+        env.players[0].known.add('shipbuilding')
+        rival = found(env, 1, (6, 5))
+        warrior = env._add_unit(0, 'warrior', (6, 4))
+        self.assertTrue(env.embarked(warrior))
+        self.assertEqual(hex_distance(warrior.position, rival.position), 1)
+        for _ in range(3):  # Beside the city already, but embarked units cannot attack.
+            env._reset_moves(0)
+            env._order(warrior, 'land', 'siege')
+        self.assertFalse(env.embarked(warrior))
+        self.assertLess(rival.hp, 100)
+
     def test_ships_capture_embarked_civilians_which_can_still_land(self):
         env = self.env
         found(env, 1, (8, 7))
@@ -537,6 +561,247 @@ class NavalTests(unittest.TestCase):
         env.attack(galley, rival)
         self.assertEqual(rival.owner, 0)
         self.assertEqual(galley.position, rival.position)
+
+
+class HuntTests(unittest.TestCase):
+    """The hunt order: capturing civilians, fighting their escorts and passing over what is out of reach."""
+
+    def setUp(self):
+        env = self.env = blank(make_game())
+        found(env, 1, (8, 8))  # The rival survives losing its civilians.
+
+    def flood(self, row=4):
+        """Turn one row of the map to coast."""
+        for x in range(self.env.config.width):
+            self.env.map.grid[(x, row)].set_terrain('COAST')
+
+    def test_land_units_capture_the_civilians_they_hunt(self):
+        for hunter in ('warrior', 'slinger', 'archer', 'horseman'):
+            for prey in ('settler', 'builder', 'trader'):
+                with self.subTest(hunter=hunter, prey=prey):
+                    self.setUp()
+                    env = self.env
+                    unit, civilian = env._add_unit(0, hunter, (2, 4)), env._add_unit(1, prey, (5, 4))
+                    hunt(env, unit, turns=2)
+                    self.assertEqual((unit.position, civilian.position, civilian.owner), ((5, 4), (5, 4), 0))
+                    self.assertEqual([e['type'] for e in env.events if e.get('unit') == prey], ['civilian_captured'])
+
+    def test_ships_capture_the_civilians_they_hunt(self):
+        for hunter in ('galley', 'quadrireme'):
+            with self.subTest(hunter=hunter):
+                self.setUp()
+                self.flood()
+                env = self.env
+                ship, settler = env._add_unit(0, hunter, (1, 4)), env._add_unit(1, 'settler', (6, 4))
+                hunt(env, ship, turns=2)
+                self.assertEqual((ship.position, settler.position, settler.owner), ((6, 4), (6, 4), 0))
+
+    def test_a_hunt_played_through_the_environment_captures_and_pays(self):
+        env = self.env
+        found(env, 0, (1, 1))
+        warrior, builder = env._add_unit(0, 'warrior', (3, 4)), env._add_unit(1, 'builder', (4, 4))
+        env._decisions = env._build_decisions(0)
+        before = env.score(0)
+        _, reward, _ = act(env, lambda d: 'hunt' if d.kind == 'land' else holding(d))
+        self.assertEqual((warrior.position, builder.owner), ((4, 4), 0))
+        self.assertAlmostEqual(reward, .25 + .1 * (env.score(0) - before))
+        self.assertIn(builder.id, [d.entity for d in env.observe() if d.kind == 'builder'])
+
+    def test_an_escort_is_attacked_before_its_civilian_is_captured(self):
+        for hunter, start, shot_from in (('warrior', (3, 4), (3, 4)), ('archer', (2, 4), (2, 4)),
+                                         ('archer', (1, 4), (2, 4))):
+            with self.subTest(hunter=hunter, start=start):
+                self.setUp()
+                env = self.env
+                settler, escort = env._add_unit(1, 'settler', (4, 4)), env._add_unit(1, 'warrior', (4, 4))
+                unit = env._add_unit(0, hunter, start)
+                self.assertIs(env.hunt_target(unit), escort)
+                hunt(env, unit)
+                self.assertLess(escort.hp, 100)
+                self.assertEqual((unit.position, settler.owner), (shot_from, 1))
+                escort.hp = 1
+                hunt(env, unit, turns=3)
+                self.assertNotIn(escort, env.units)
+                self.assertEqual((unit.position, settler.owner), ((4, 4), 0))
+
+    def test_an_adjacent_civilian_is_captured_before_any_fight(self):
+        for order, terrain in ((('settler', 'warrior'), 'GRASSLAND'), (('warrior', 'settler'), 'GRASSLAND'),
+                               (('warrior', 'settler'), 'GRASSLAND_HILLS')):
+            with self.subTest(order=order, terrain=terrain):  # Whichever was trained first, and however rough its tile.
+                self.setUp()
+                env = self.env
+                places = {'settler': (4, 4), 'warrior': (3, 3)}
+                env.map.grid[places['settler']].set_terrain(terrain)
+                rivals = {kind: env._add_unit(1, kind, places[kind]) for kind in order}
+                unit = env._add_unit(0, 'warrior', (3, 4))
+                self.assertIn(rivals['warrior'], env.attack_targets(unit))
+                hunt(env, unit)
+                self.assertEqual((unit.position, rivals['settler'].owner), ((4, 4), 0))
+                self.assertEqual((unit.hp, rivals['warrior'].hp), (100, 100))
+
+    def test_enemies_in_range_are_attacked_before_a_distant_civilian_is_chased(self):
+        env = self.env
+        env._add_unit(1, 'settler', (5, 4))
+        rival = env._add_unit(1, 'warrior', (1, 4))
+        archer = env._add_unit(0, 'archer', (3, 4))
+        self.assertEqual(env.hunt_target(archer).kind, 'settler')
+        hunt(env, archer)
+        self.assertEqual(archer.position, (3, 4))
+        self.assertLess(rival.hp, 100)
+
+    def test_an_archer_shoots_with_the_movement_a_capture_leaves(self):
+        env = self.env
+        builder, rival = env._add_unit(1, 'builder', (4, 4)), env._add_unit(1, 'warrior', (6, 4))
+        archer = env._add_unit(0, 'archer', (3, 4))
+        hunt(env, archer)
+        self.assertEqual((archer.position, builder.owner), ((4, 4), 0))
+        self.assertLess(rival.hp, 100)
+
+    def test_land_units_pass_over_civilians_at_sea_until_they_can_embark(self):
+        self.flood()
+        env = self.env
+        settler = env._add_unit(1, 'settler', (4, 4))
+        warrior = env._add_unit(0, 'warrior', (3, 3))
+        self.assertIsNone(env.hunt_target(warrior))
+        self.assertEqual(set(hunt(env, warrior, turns=3)), {(3, 3)})  # Nothing in reach: it stays put and rests.
+        self.assertFalse(warrior.acted)
+        builder = env._add_unit(1, 'builder', (8, 2))
+        self.assertIs(env.hunt_target(warrior), builder)
+        hunt(env, warrior, turns=3)
+        self.assertEqual((warrior.position, builder.owner, settler.owner), ((8, 2), 0, 1))
+        env.players[0].known.add('shipbuilding')
+        self.assertIs(env.hunt_target(warrior), settler)
+        hunt(env, warrior, turns=3)
+        self.assertEqual((warrior.position, settler.owner), ((4, 4), 0))
+
+    def test_ships_pass_over_civilians_inland(self):
+        self.flood()
+        env = self.env
+        builder = env._add_unit(1, 'builder', (3, 3))
+        galley = env._add_unit(0, 'galley', (3, 4))
+        self.assertIsNone(env.hunt_target(galley))
+        self.assertEqual(set(hunt(env, galley, turns=3)), {(3, 4)})
+        settler = env._add_unit(1, 'settler', (8, 4))
+        self.assertIs(env.hunt_target(galley), settler)
+        hunt(env, galley, turns=2)
+        self.assertEqual((galley.position, settler.owner, builder.owner), ((8, 4), 0, 1))
+
+    def test_soldiers_are_hunted_only_where_unit_can_attack_them(self):
+        cases = (('warrior', (6, 5), 'warrior', (4, 5)), ('galley', (6, 4), 'archer', (6, 2)),
+                 ('galley', (6, 4), 'galley', (4, 4)), ('warrior', (6, 5), 'galley', (4, 4)))
+        for kind, position, hunter, start in cases:
+            with self.subTest(soldier=kind, hunter=hunter):
+                self.setUp()
+                self.flood()
+                env = self.env
+                soldier, unit = env._add_unit(1, kind, position), env._add_unit(0, hunter, start)
+                self.assertIs(env.hunt_target(unit), soldier)
+                hunt(env, unit, turns=2)
+                self.assertLess(soldier.hp, 100)
+
+    def test_soldiers_out_of_reach_do_not_hold_up_a_hunt(self):
+        # A city shields its garrison, melee units ashore cannot attack ships, and ships cannot attack far inland.
+        cases = (('warrior', (8, 8), 'warrior', (8, 6), (1, 8)), ('warrior', (8, 8), 'archer', (8, 6), (1, 8)),
+                 ('galley', (6, 4), 'warrior', (6, 3), (1, 3)), ('warrior', (6, 6), 'galley', (6, 4), (1, 4)))
+        for kind, position, hunter, start, exposed in cases:
+            with self.subTest(soldier=kind, hunter=hunter):
+                self.setUp()
+                self.flood()
+                env = self.env
+                env._add_unit(1, kind, position)
+                escorted = env._add_unit(1, 'settler', position)  # Out of reach along with its escort.
+                unit = env._add_unit(0, hunter, start)
+                self.assertIsNone(env.hunt_target(unit))
+                self.assertEqual(set(hunt(env, unit, turns=2)), {start})
+                builder = env._add_unit(1, 'builder', exposed)  # Farther away, but there for the taking.
+                hunt(env, unit, turns=5)
+                self.assertEqual((unit.position, builder.owner, escorted.owner), (exposed, 0, 1))
+
+    def test_a_soldier_across_the_water_does_not_hold_up_a_hunt(self):
+        self.flood()
+        env = self.env
+        rival, settler = env._add_unit(1, 'warrior', (3, 5)), env._add_unit(1, 'settler', (8, 2))
+        warrior = env._add_unit(0, 'warrior', (3, 3))
+        self.assertIs(env.hunt_target(warrior), settler)  # The soldier is nearer, but on the far shore.
+        hunt(env, warrior, turns=3)
+        self.assertEqual((warrior.position, settler.owner), ((8, 2), 0))
+        env.players[0].known.add('shipbuilding')
+        env._relocate(warrior, (4, 3))
+        hunt(env, warrior, turns=4)  # Embarked units cannot attack, so it lands beside the soldier first.
+        self.assertFalse(env.embarked(warrior))
+        self.assertLess(rival.hp, 100)
+
+    def test_civilians_inside_a_city_are_out_of_reach(self):
+        env = self.env
+        inside = env._add_unit(1, 'builder', (8, 8))
+        warrior = env._add_unit(0, 'warrior', (7, 6))
+        self.assertIsNone(env.hunt_target(warrior))
+        outside = env._add_unit(1, 'builder', (2, 4))
+        self.assertIs(env.hunt_target(warrior), outside)
+        hunt(env, warrior, turns=4)
+        self.assertEqual((inside.owner, outside.owner), (1, 0))
+
+    def test_a_hunt_between_two_civilians_does_not_pace_back_and_forth(self):
+        env = self.env
+        # An S-shaped road between mountains: from either half of its middle row, the civilian that looks
+        # nearest is behind the mountains, and the way to it leads past the point where the other looks nearer.
+        road = ({(x, 4) for x in range(1, 9)} | {(8, 3)} | {(x, 2) for x in range(3, 9)}
+                | {(0, 5), (1, 5)} | {(x, 6) for x in range(1, 7)})
+        for position, cell in env.map.grid.items():
+            if position not in road and position not in env.city_at:
+                cell.set_terrain('GRASSLAND_MOUNTAIN')
+        builders = [env._add_unit(1, 'builder', position) for position in ((3, 2), (6, 6))]
+        warrior = env._add_unit(0, 'warrior', (4, 4))
+        self.assertIs(min(builders, key=lambda b: hex_distance(b.position, warrior.position)), builders[0])
+        self.assertIs(env.hunt_target(warrior), builders[1])  # Farther away in tiles, but sooner reached.
+        hunt(env, warrior, turns=14)
+        self.assertEqual([b.owner for b in builders], [0, 0])
+
+    def test_a_civilian_is_passed_over_for_a_soldier_that_is_nearer_than_the_way_to_it(self):
+        env = self.env
+        for y in (2, 3):  # Two rows of hills, which cost two movement points a tile.
+            for x in range(env.config.width):
+                env.map.grid[(x, y)].set_terrain('GRASSLAND_HILLS')
+        builder, rival = env._add_unit(1, 'builder', (4, 2)), env._add_unit(1, 'warrior', (7, 4))
+        warrior = env._add_unit(0, 'warrior', (4, 4))
+        self.assertIs(env.hunt_target(warrior), rival)  # Three tiles away; the builder is two, but four points.
+        env._relocate(rival, (8, 4))
+        self.assertIs(env.hunt_target(warrior), builder)
+
+    def test_hunts_cross_the_largest_maps(self):
+        for prey in ('builder', 'warrior'):
+            with self.subTest(prey=prey):
+                env = blank(make_game(width=32, height=31), terrain='GRASSLAND_HILLS')
+                warrior, rival = env._add_unit(0, 'warrior', (1, 1)), env._add_unit(1, prey, (30, 29))
+                self.assertIs(env.hunt_target(warrior), rival)
+                distances = [hex_distance(p, rival.position) for p in hunt(env, warrior, turns=6)]
+                self.assertEqual(distances, sorted(distances, reverse=True))
+                self.assertEqual(distances[0] - distances[-1], 6)  # One hill a turn.
+
+    def test_embarked_units_land_before_they_capture(self):
+        self.flood()
+        env = self.env
+        env.players[0].known.add('shipbuilding')
+        warrior = env._add_unit(0, 'warrior', (3, 4))
+        builder = env._add_unit(1, 'builder', (3, 5))
+        self.assertTrue(env.embarked(warrior))
+        self.assertFalse(env.can_capture(warrior))
+        landed = hunt(env, warrior)[-1]
+        self.assertFalse(env.embarked(warrior))
+        self.assertEqual((hex_distance(landed, builder.position), builder.owner), (1, 1))
+        hunt(env, warrior)
+        self.assertEqual((warrior.position, builder.owner), ((3, 5), 0))
+
+    def test_support_units_never_hunt_civilians_and_walk_around_them(self):
+        env = self.env
+        ram = env._add_unit(0, 'battering_ram', (3, 4))
+        builder = env._add_unit(1, 'builder', (4, 4))
+        self.assertFalse(env.can_capture(ram))
+        self.assertIsNone(env.hunt_target(ram))
+        for _ in range(4):
+            env._reset_moves(0)
+            env.travel(ram, [(6, 4)])
+        self.assertEqual((ram.position, builder.position, builder.owner), ((6, 4), (4, 4), 1))
 
 
 class CombatTests(unittest.TestCase):

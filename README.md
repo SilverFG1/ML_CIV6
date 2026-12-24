@@ -59,7 +59,7 @@ Continue the same model for another 500 training episodes:
 python run_game.py --episodes 500 --model-path runs/baseline/model.json --metrics-dir runs/resumed
 ```
 
-`--episodes` is the number of additional training episodes. An existing model loads automatically and restores its learner, scenario, learning settings, progress, seeds, and policy random-generator state. Compatible learning options can be explicitly overridden; learner, scenario, seed, precision, demonstration-share, and validation-set changes require `--fresh`. Resumption starts at an episode boundary. `--no-save` disables checkpoint writes while retaining metrics output. Models saved before demonstrations existed resume without them. Joint Q-table models saved before the tactical learner still resume with their original learner; train a tactical model with `--fresh`. Models older than the joint learner's current observation format require `--fresh`.
+`--episodes` is the number of additional training episodes. An existing model loads automatically and restores its learner, scenario, learning settings, progress, seeds, and policy random-generator state. Compatible learning options can be explicitly overridden; learner, scenario, seed, precision, demonstration-share, and validation-set changes require `--fresh`. Resumption starts at an episode boundary. `--no-save` disables checkpoint writes while retaining metrics output. Models saved before demonstrations existed resume without them. Joint Q-table models saved before the tactical learner still resume with their original learner; train a tactical model with `--fresh`. Models older than the joint learner's current observation format require `--fresh`, and so do empire models from before land units could see capturable civilians.
 
 Evaluate a saved model without further training:
 
@@ -461,7 +461,7 @@ Each turn, every entity of your civilization makes one decision, so an observati
 | City | turns left, whether it is choosing, capital, population, housing room, amenities, food surplus, production, nearby sites, settlers, builder need, defenders, threats, coastal, cities, walls, army size, treasury (short of the item's price, within 100 gold above it, or richer) | any buildable item while choosing; otherwise carry on or buy |
 | Settler | turns left, this tile's quality, best site's quality and distance, threat, escort, cities | found here, head for the 1st/2nd/3rd best site, hold |
 | Builder | turns left, what it could improve here, targets, distance, charges, threat | improve, head for a resource, head for a tile, hold |
-| Land unit | turns left, type, health, threat, what it can attack now, the odds, distance to an enemy city, military balance, territory, whether it is a city's only defender, unescorted settlers | fortify, garrison, defend, hunt, siege, escort |
+| Land unit | turns left, type, health, threat, what it can attack now, the odds, distance to an enemy city, military balance, territory, whether it is a city's only defender, unescorted settlers, whether it could capture a civilian within eight tiles | fortify, garrison, defend, hunt, siege, escort |
 | Ship | turns left, type, health, threat, contact, odds, enemy coastal city, balance | fortify, hunt, raid, patrol |
 | Trader | turns left, whether a route is available | open a route, hold |
 
@@ -486,14 +486,14 @@ Held-out results over 100 evaluation games (seeds 100007–100106) against the h
 
 | Map | Policy | Wins | Losses | Score | Rival score | Cities | Population | Gold left |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| continents | learned (3 seeds) | 1%, 1%, 2% | 99%, 99%, 98% | 50.8, 54.9, 62.5 | 123.2–129.9 | 2.1–2.9 | 10.8–15.3 | 152–156 |
+| continents | learned (3 seeds) | 31%, 37%, 36% | 68%, 62%, 63% | 76.4, 77.9, 81.0 | 96.3–103.0 | 4.3–4.7 | 21.1–23.4 | 232–313 |
 | continents | heuristic | 48% | 52% | 93.9 | 99.6 | 5.3 | 27.4 | 88 |
 | continents | random | 2% | 98% | 22.5 | 70.1 | 0.9 | 3.6 | 45 |
-| islands | learned | 13% | 84% | 88.7 | 107.4 | 4.4 | 25.1 | 194 |
+| islands | learned | 19% | 78% | 92.1 | 103.4 | 4.7 | 26.9 | 388 |
 | islands | heuristic | 48% | 47% | 98.5 | 100.4 | 4.8 | 29.4 | 103 |
 | islands | random | 0% | 100% | 51.2 | 117.5 | 2.3 | 9.8 | 49 |
 
-The learned policy plays a whole civilization: it founds cities, researches most of the 15 technologies, improves tiles, trades and fights. On islands it wins about one game in eight against the heuristic. On continents, where the two sides meet early, it almost never wins, although it scores more than twice as much as random play. The heuristic hunts exposed civilians: it takes about 14 from the learner in a game, and the learner takes two or three from it. The learner hunts in under 2% of its land orders, because no feature shows it a civilian that it could capture. In a trial with one such feature, trained and evaluated in the same way, it won 31%, 37% and 36% of games on continents and 19% on islands. This version leaves that feature out, because existing empire checkpoints would have to be retrained.
+The learned policy plays a whole civilization: it expands to four or five cities, researches nearly all 15 technologies, improves tiles, trades and fights. It wins about one game in three against the heuristic on continents and one in five on islands. That is far better than random play but still below the heuristic it learns from. Its cities grow more slowly (21–23 citizens against 27 on continents), and it ends with more unspent gold.
 
 The heuristic wins about half its games against an identical rival, which is consistent with the mirrored map and alternating turn order being fair. Random play often loses its settler to the rival before founding a city: that ended 37 of its 100 games on continents within 20 turns.
 
@@ -505,7 +505,7 @@ How the learner got here, measured on held-out games against the heuristic rival
 - The demonstration margin raised wins to 9–11 of 30 (scores 83–89) with a margin of 1.0, and to 14–16% of 100 games after 1,000 episodes. With a margin of 0.5, wins were 2–10 of 30, or 5–10 of 30 with half of all episodes as demonstrations.
 - Labelling the learner's own states with the heuristic's choices raised wins on continents to 23–30% after 500 episodes (14% on islands), against the heuristic as it then was, which spent gold only on settlers, builders and emergency defenders. That learner ended games with 540–680 unspent gold.
 - With the heuristic also spending its surplus gold, the rival grew stronger, and the learner still hoarded about 580 gold, because a city's features did not show its treasury. The treasury feature brought unspent gold down to 164–227, and the learner won 17–20% of games on continents and 17% on islands.
-- Hunting units used to stop beside civilians instead of capturing them. Fixing that changed the results little by itself, but the heuristic now also hunts exposed civilians, which makes it far stronger: it wins 93% of games on continents and 64% on islands against the same heuristic without that rule (200 games each). Re-measured just before these changes, the learner won 10–21% of games on continents and 19% on islands; it now wins the 1–2% and 13% above.
+- Hunting units used to stop beside civilians instead of capturing them. Fixing that changed the results little by itself, but the heuristic now also hunts exposed civilians, which makes it far stronger: it wins 93% of games on continents and 64% on islands against the same heuristic without that rule (200 games each). Re-measured just before these changes, the learner won 10–21% of games on continents and 19% on islands. Against the stronger rival it won only 1–2% and 13%: it lost about 14 civilians a game and hardly hunted back, because no feature showed it a civilian that it could capture. The civilian feature of land units fixed that on continents and made less difference on islands, giving the results above.
 
 Each learned evaluation takes the greedy policy, without the heuristic. A training episode takes about 0.6 seconds.
 

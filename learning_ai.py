@@ -52,9 +52,9 @@ EMPIRE_TILE_GROUPS = {
              ("idle", "treasury", "stage")),
     "settler": (("here", "best", "distance"), ("stage", "cities", "threat", "escort")),
     "builder": (("here", "targets", "distance"), ("stage", "charges", "threat")),
-    "land": (("unit_type", "health", "contact", "odds"),
-             ("unit_type", "threat", "post", "territory", "escort"),
-             ("stage", "unit_type", "enemy_city", "balance", "health")),
+    "land": (("unit_type", "health", "contact", "odds", "civilian"),
+             ("unit_type", "threat", "post", "territory", "escort", "civilian"),
+             ("stage", "unit_type", "enemy_city", "balance", "health", "civilian")),
     "naval": (("unit_type", "health", "contact", "odds"), ("stage", "threat", "enemy_city", "balance")),
     "trader": (),
 }

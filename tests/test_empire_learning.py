@@ -12,10 +12,11 @@ from empire import DECISION_KINDS, OPTION_INDEX, Decision, EmpireConfig, EmpireG
 from learning_ai import EMPIRE_TILE_GROUPS, EmpireQAgent, TacticalQAgent, load_agent
 
 LAND = OPTION_INDEX['land']
+LAND_FEATURES = len(DECISION_KINDS['land'].features)
 CITY = OPTION_INDEX['city']
 
 
-def land(features=(3, 0, 3, 0, 0, 0, 3, 1, 0, 1, 0), valid=('fortify', 'garrison', 'siege'), entity=1):
+def land(features=(3, 0, 3, 0, 0, 0, 3, 1, 0, 1, 0, 0), valid=('fortify', 'garrison', 'siege'), entity=1):
     return Decision('land', entity, features, tuple(LAND[name] for name in valid))
 
 
@@ -102,8 +103,8 @@ class EmpireAgentTests(unittest.TestCase):
 
     def test_an_entity_does_not_bootstrap_from_its_own_next_decision(self):
         agent = self.agent(learning_rate=0.5, discount_factor=0.9, untried_penalty=0.0)
-        holding = land(features=(3, 0, 3, 0, 0, 0, 3, 1, 0, 1, 0), entity=1)
-        other = land(features=(3, 1, 3, 0, 0, 0, 3, 1, 0, 1, 0), entity=2)
+        holding = land(features=(3, 0, 3, 0, 0, 0, 3, 1, 0, 1, 0, 0), entity=1)
+        other = land(features=(3, 1, 3, 0, 0, 0, 3, 1, 0, 1, 0, 0), entity=2)
         agent.learn((holding,), (LAND['fortify'],), 8.0, (holding,), done=True)  # The unit's own value: 8.
         agent.learn((other,), (LAND['fortify'],), 2.0, (other,), done=True)
         own_before = agent._parts('land', holding.features)[0]
@@ -154,6 +155,18 @@ class EmpireAgentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             EmpireQAgent(margin_on='sometimes')
 
+    def test_the_civilian_feature_teaches_when_to_hunt(self):
+        def unit(unit_type, health, civilian):
+            return (land((3, unit_type, health, 0, 0, 0, 3, 1, 0, 1, 0, civilian), ('fortify', 'garrison', 'hunt')),)
+        agent = self.agent(learning_rate=0.5)
+        for _ in range(10):  # The heuristic hunts exactly when there is a civilian to capture.
+            for unit_type, health in ((0, 3), (0, 2), (1, 3)):
+                for civilian, option in enumerate(('fortify', 'hunt')):
+                    agent.learn(unit(unit_type, health, civilian), (LAND[option],), 0.0, (), done=True, demonstration=True)
+        # The learner does the same with a unit type and health it has only seen apart.
+        self.assertEqual([agent.choose_action(unit(1, 2, civilian), explore=False) for civilian in (0, 1)],
+                         [(LAND['fortify'],), (LAND['hunt'],)])
+
     def test_terminal_updates_do_not_bootstrap(self):
         observation, action = (land(),), (LAND['fortify'],)
         results = []
@@ -173,8 +186,8 @@ class EmpireAgentTests(unittest.TestCase):
         agent = self.agent()
         bad = [
             (Decision('trade', 1, (0,), (0,)),),
-            (Decision('land', 1, (9,) * 11, (0,)),),
-            (Decision('land', 1, (3,) * 10, (0,)),),
+            (Decision('land', 1, (9,) * LAND_FEATURES, (0,)),),
+            (Decision('land', 1, (3,) * (LAND_FEATURES - 1), (0,)),),
             (Decision('land', 1, land().features, ()),),
             (Decision('land', 1, land().features, (99,)),),
             'abc',
@@ -223,9 +236,9 @@ class EmpireAgentTests(unittest.TestCase):
                              (agent.epsilon, agent.rng.getstate(), agent.training_state))
             payload = json.loads(path.read_text())
             for change in ({'encoding': {}}, {'format_version': 9}, {'agent': 'tactical'},
-                           {'q_table': [{'state': ['land', 0] + [0] * 11, 'values': [0.0] * 6}] * 2},
-                           {'q_table': [{'state': ['land', 1] + [0] * 11, 'values': [0.0] * 6}]},
-                           {'q_table': [{'state': ['land', 0] + [0] * 11, 'values': [0.0] * 5}]},
+                           {'q_table': [{'state': ['land', 0] + [0] * LAND_FEATURES, 'values': [0.0] * 6}] * 2},
+                           {'q_table': [{'state': ['land', 1] + [0] * LAND_FEATURES, 'values': [0.0] * 6}]},
+                           {'q_table': [{'state': ['land', 0] + [0] * LAND_FEATURES, 'values': [0.0] * 5}]},
                            {'learning_rate': 2}):
                 broken = {**payload, **change}
                 path.write_text(json.dumps(broken))

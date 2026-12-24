@@ -43,9 +43,11 @@ CITY_NAMES = (
     ('Ottertopia', 'Minkmoor', 'Stoatfield', 'Ferretford', 'Badgerburg', 'Martenmere', 'Sablestead',
      'Ermineholm', 'Polecat Point', 'Wolverwick'),
 )
-OBSERVATION_SCHEMA = 'ml_civ6.empire.v1'
+OBSERVATION_SCHEMA = 'ml_civ6.empire.v2'
 # A city's treasury feature: short of the price, within this reserve above it, or richer.
 TREASURY_RESERVE = 100
+# A land unit's civilian feature, which the heuristic hunts by: whether it could capture one within this many tiles.
+HUNT_RANGE = 8
 # A movement cost that uses all of a unit's remaining movement: crossing a river
 # without a bridge, embarking and disembarking.
 ALL_MOVES = 'all'
@@ -83,8 +85,8 @@ DECISION_KINDS = {
     'builder': DecisionKind(('stage', 'here', 'targets', 'distance', 'charges', 'threat'),
                             (3, 3, 3, 3, 2, 2), ('improve', 'goto_resource', 'goto_tile', 'hold')),
     'land': DecisionKind(('stage', 'unit_type', 'health', 'threat', 'contact', 'odds', 'enemy_city', 'balance',
-                          'territory', 'post', 'escort'),
-                         (3, len(R.LAND_MILITARY) - 1, 3, 2, 2, 3, 3, 2, 2, 2, 1),
+                          'territory', 'post', 'escort', 'civilian'),
+                         (3, len(R.LAND_MILITARY) - 1, 3, 2, 2, 3, 3, 2, 2, 2, 1, 1),
                          ('fortify', 'garrison', 'defend', 'hunt', 'siege', 'escort')),
     'naval': DecisionKind(('stage', 'unit_type', 'health', 'threat', 'contact', 'odds', 'enemy_city', 'balance'),
                           (3, len(R.NAVAL_UNITS) - 1, 3, 2, 2, 3, 3, 2), ('fortify', 'hunt', 'raid', 'patrol')),
@@ -1709,7 +1711,7 @@ class EmpireGame:
                  + ((index['siege'],) if enemy_cities else ())
                  + ((index['escort'],) if self.player_units(owner, 'settler') else ()))
         features = (stage, R.LAND_MILITARY.index(unit.kind), health, threat, contact, odds, enemy_city, balance,
-                    territory, post, unescorted)
+                    territory, post, unescorted, int(self.civilian_near(unit)))
         return Decision('land', unit.id, features, valid)
 
     def post(self, unit):
@@ -1721,6 +1723,16 @@ class EmpireGame:
         others = any(u is not unit and u.owner == unit.owner and u.spec.can_attack and u.spec.domain == 'land'
                      and hex_distance(u.position, city.position) <= 1 for u in self.units)
         return 1 if others else 2
+
+    def civilian_near(self, unit):
+        """Whether a hunt by unit would go after a civilian within HUNT_RANGE tiles."""
+        def near(other):
+            return (other.owner != unit.owner and not other.spec.military
+                    and hex_distance(other.position, unit.position) <= HUNT_RANGE)
+        if not any(near(other) for other in self.units):
+            return False  # Finding the target takes a search of the map.
+        target = self.hunt_target(unit)
+        return target is not None and near(target)
 
     # --------------------------------------------------------------- orders
 

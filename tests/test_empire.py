@@ -6,9 +6,8 @@ import unittest
 
 import empire_rules as R
 from class_hex import hex_distance
-from empire import (ALL_MOVES, DECISION_KINDS, OPTION_INDEX, City, Decision, EmpireConfig, EmpireGame,
+from empire import (ALL_MOVES, DECISION_KINDS, HUNT_RANGE, OPTION_INDEX, City, Decision, EmpireConfig, EmpireGame,
                     combat_damage)
-from empire_policy import HUNT_RANGE
 from game import damage_at_least
 
 
@@ -1012,6 +1011,27 @@ class GameTests(unittest.TestCase):
         self.assertEqual([env.post(guard), env.post(second)], [1, 1])
         decision = next(d for d in env._build_decisions(0) if d.entity == guard.id)
         self.assertEqual(dict(zip(DECISION_KINDS['land'].features, decision.features))['post'], 1)
+
+    def test_land_units_know_whether_they_could_capture_a_civilian_nearby(self):
+        env = blank(make_game(width=14, height=13))
+        found(env, 0, (2, 2))
+        found(env, 1, (11, 11))
+        warrior, ram = env._add_unit(0, 'warrior', (2, 4)), env._add_unit(0, 'battering_ram', (3, 4))
+
+        def civilian_features():
+            features = {d.entity: dict(zip(DECISION_KINDS['land'].features, d.features))
+                        for d in env._build_decisions(0) if d.kind == 'land'}
+            return [features[unit.id]['civilian'] for unit in (warrior, ram)]
+        self.assertEqual(civilian_features(), [0, 0])
+        builder = env._add_unit(1, 'builder', (2 + HUNT_RANGE, 4))
+        self.assertEqual(hex_distance(warrior.position, builder.position), HUNT_RANGE)
+        self.assertEqual(civilian_features(), [1, 0])  # Rams cannot capture.
+        env._relocate(builder, (3 + HUNT_RANGE, 4))
+        self.assertEqual(civilian_features(), [0, 0])
+        env._relocate(builder, (6, 4))
+        self.assertEqual(civilian_features(), [1, 0])
+        env._add_unit(1, 'warrior', (6, 4))  # An escort keeps the civilian safe.
+        self.assertEqual(civilian_features(), [0, 0])
 
     def test_invalid_actions_are_rejected(self):
         env = make_game()

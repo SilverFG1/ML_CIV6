@@ -40,7 +40,8 @@ class UnitType:
 UNITS = {
     'settler': UnitType(80, moves=2, unit_class='civilian', maintenance=0),
     'builder': UnitType(50, moves=2, unit_class='civilian', maintenance=0, charges=3),
-    'trader': UnitType(40, moves=2, unit_class='civilian', maintenance=0, technology='currency'),
+    # Civ VI's Foreign Trade civic unlocks Traders; here Writing does, so that a trade route can boost Currency.
+    'trader': UnitType(40, moves=2, unit_class='civilian', maintenance=0, technology='writing'),
     'warrior': UnitType(40, 20),
     'slinger': UnitType(35, 5, ranged_strength=15, attack_range=1, unit_class='ranged'),
     'archer': UnitType(60, 15, ranged_strength=25, attack_range=2, unit_class='ranged', technology='archery'),

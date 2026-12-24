@@ -375,7 +375,8 @@ class BuilderAndRoadTests(unittest.TestCase):
         env = self.env
         origin = found(env, 0, (1, 4))
         destination = found(env, 0, (6, 4))
-        env.players[0].known.add('currency')
+        self.assertFalse(env.can_build(origin, 'trader'))
+        env.players[0].known.add('writing')
         self.assertTrue(env.can_build(origin, 'trader'))
         trader = env._add_unit(0, 'trader', origin.position)
         decision = next(d for d in env._build_decisions(0) if d.kind == 'trader')
@@ -387,7 +388,9 @@ class BuilderAndRoadTests(unittest.TestCase):
         self.assertFalse(env.can_build(origin, 'trader'))  # One route per civilization without Markets.
         origin.buildings.append('market')
         self.assertTrue(env.can_build(origin, 'trader'))
-        self.assertIn('currency', env.players[0].boosted | env.players[0].known)
+        # The route pays half of Currency, which a trader must not need or the boost could never happen.
+        self.assertNotIn('currency', env.players[0].known)
+        self.assertEqual(env.players[0].progress['currency'], env.tech_cost('currency') / 2)
 
     def test_roads_ignore_terrain_and_bridge_rivers_with_engineering(self):
         env = self.env
@@ -445,10 +448,30 @@ class MovementTests(unittest.TestCase):
         warrior = env._add_unit(0, 'warrior', (2, 4))
         self.assertFalse(env.blocked(warrior, (3, 4)))  # A soldier may join its own civilian.
         env.travel(warrior, [(4, 4)])
-        self.assertEqual(warrior.position, (4, 4))
-        self.assertNotIn(settler, env.units)
+        self.assertEqual((warrior.position, settler.position), ((4, 4), (4, 4)))
+        self.assertEqual(settler.owner, 0)
         other = env._add_unit(0, 'warrior', (5, 4))
         self.assertTrue(env.blocked(other, (4, 4)))
+
+    def test_captured_builders_keep_their_charges_and_wait_for_their_new_sides_turn(self):
+        env = self.env
+        found(env, 1, (8, 7))
+        builder = env._add_unit(1, 'builder', (4, 4))
+        builder.charges, builder.target = 2, (8, 6)
+        warrior = env._add_unit(0, 'warrior', (3, 4))
+        score = env.score(0)
+        env.travel(warrior, [(4, 4)])
+        self.assertEqual((builder.owner, builder.charges, builder.target, builder.moves), (0, 2, None, 0))
+        self.assertEqual([e for e in env.events if e['type'] in ('civilian_captured', 'unit_killed')],
+                         [{'type': 'civilian_captured', 'player': 1, 'unit': 'builder', 'military': False, 'by': 0}])
+        self.assertAlmostEqual(env._reward(score, 'ongoing'), .25)
+        self.assertIn(builder.id, [d.entity for d in env._build_decisions(0) if d.kind == 'builder'])
+        env.events = []
+        enemy = env._add_unit(1, 'warrior', (5, 4))
+        warrior.hp = 1
+        env.attack(enemy, warrior)  # Killing the escort takes the builder back.
+        self.assertEqual((enemy.position, builder.position, builder.owner), ((4, 4), (4, 4), 1))
+        self.assertAlmostEqual(env._reward(score, 'ongoing'), -.75)
 
 
 class NavalTests(unittest.TestCase):
@@ -473,6 +496,18 @@ class NavalTests(unittest.TestCase):
         warrior.moves = 2
         env.travel(warrior, [(3, 5)])
         self.assertFalse(env.embarked(warrior))
+
+    def test_ships_capture_embarked_civilians_which_can_still_land(self):
+        env = self.env
+        found(env, 1, (8, 7))
+        settler = env._add_unit(1, 'settler', (3, 4))
+        galley = env._add_unit(0, 'galley', (2, 4))
+        env.travel(galley, [(3, 4)])
+        self.assertEqual((galley.position, settler.position, settler.owner), ((3, 4), (3, 4), 0))
+        self.assertFalse(env.can_embark(0))
+        env._reset_moves(0)
+        env.travel(settler, [(3, 3)])
+        self.assertEqual(settler.position, (3, 3))
 
     def test_ships_sail_the_coast_from_coastal_cities(self):
         env = self.env
@@ -583,6 +618,25 @@ class CombatTests(unittest.TestCase):
         self.assertLess(weak.hp, 60)
         self.assertEqual((near.hp, far.hp), (100, 100))
 
+    def test_captured_cities_lose_their_walls_until_their_new_owner_rebuilds_them(self):
+        env = self.env
+        found(env, 1, (8, 7))
+        city = found(env, 1, (4, 4))
+        city.buildings = ['monument', 'ancient_walls']
+        city.wall_hp_max, city.wall_hp, city.hp = 100, 0, 1
+        builder = env._add_unit(1, 'builder', city.position)
+        warrior = env._add_unit(0, 'warrior', (3, 4))
+        env.attack(warrior, city)
+        self.assertEqual((city.owner, city.buildings), (0, ['monument']))
+        self.assertEqual((city.wall_hp, city.wall_hp_max), (0, 0))
+        self.assertEqual((warrior.position, builder.position, builder.owner), (city.position, city.position, 0))
+        self.assertTrue(env.players[1].alive)
+        self.assertEqual(env.score(0), 5 + 1 + 1)  # The city, its citizen and its Monument, but no walls.
+        env.players[0].known.add('masonry')
+        self.assertTrue(env.can_build(city, 'ancient_walls'))
+        env._complete(city, 'ancient_walls')
+        self.assertEqual((city.wall_hp, city.wall_hp_max), (100, 100))
+
     def test_capturing_the_only_rival_capital_wins_by_domination(self):
         env = self.env
         found(env, 0, (1, 1))
@@ -673,6 +727,27 @@ class GameTests(unittest.TestCase):
             _, _, done = solo.step(solo.guided_action(random.Random(1)))
         self.assertEqual(solo.last_info['outcome'], 'timeout')
         self.assertGreater(solo.score(0), 0)
+
+    def test_losing_the_last_settler_before_founding_a_city_ends_the_game(self):
+        for owner, outcome, reward in ((0, 'win', 10), (1, 'loss', -10)):
+            with self.subTest(captor=owner):
+                env = blank(make_game())
+                rival = 1 - owner
+                found(env, owner, (1, 1))
+                settlers = [env._add_unit(rival, 'settler', position) for position in ((4, 4), (6, 6))]
+                env._add_unit(rival, 'warrior', (8, 7))
+                warrior = env._add_unit(owner, 'warrior', (3, 4))
+                env.travel(warrior, [settlers[0].position])
+                self.assertEqual((env.players[rival].alive, env._conquest()), (True, 'ongoing'))
+                env._relocate(warrior, (5, 6))
+                env._reset_moves()
+                env.travel(warrior, [settlers[1].position])
+                self.assertFalse(env.players[rival].alive)
+                self.assertEqual(env.player_units(rival), [])
+                self.assertIn({'type': 'player_eliminated', 'player': rival}, env.events)
+                env._decisions = env._build_decisions(0)
+                _, earned, done = act(env, holding)
+                self.assertEqual((done, env.last_info['outcome'], env.turn_number, earned), (True, outcome, 1, reward))
 
     def test_rewards_follow_score_and_combat(self):
         env = blank(make_game())

@@ -326,7 +326,7 @@ python run_game.py --episodes 200 --unit-count 3 --unit-types warrior spearman b
 python run_game.py --mode empire --episodes 1000 --eval-episodes 100 --model-path runs/empire/model.json --metrics-dir runs/empire --fresh
 ```
 
-A game ends when one side holds every rival's original capital (domination), when a civilization loses its last city and settler, or at the turn limit (default 100), where the higher score wins and an exact tie is reported as a timeout. The score is 5 per city, 1 per citizen, 2 per technology and 1 per building, loosely after Civ VI's. Each turn's reward is a tenth of the change in your score, ±0.5 for each military unit killed or lost (±0.25 for civilians), ±3 for each city captured or lost, and ±10 for winning or losing.
+A game ends when one side holds every rival's original capital (domination), when a civilization loses its last city and settler, or at the turn limit (default 100), where the higher score wins and an exact tie is reported as a timeout. The score is 5 per city, 1 per citizen, 2 per technology and 1 per building, loosely after Civ VI's. Each turn's reward is a tenth of the change in your score, ±0.5 for each military unit killed or lost, ±0.25 for each civilian captured or lost, ±3 for each city captured or lost, and ±10 for winning or losing.
 
 | Option | Purpose |
 | --- | --- |
@@ -375,18 +375,18 @@ Science researches 15 technologies of Civ VI's Ancient and Classical eras, with 
 | Mining | 25 | — | — | Mine, Quarry |
 | Sailing | 50 | — | found a coastal city | Galley, Fishing Boats |
 | Irrigation | 50 | Pottery | farm a resource | Plantation |
-| Writing | 50 | Pottery | meet another civilization | Library |
+| Writing | 50 | Pottery | meet another civilization | Library, Trader |
 | Archery | 50 | Animal Husbandry | kill a unit with a slinger | Archer |
 | Masonry | 80 | Mining | build a quarry | Ancient Walls, Battering Ram |
 | Bronze Working | 80 | Mining | — | Spearman |
 | The Wheel | 80 | Mining | mine a resource | Heavy Chariot, Water Mill |
-| Currency | 120 | Writing | establish a trade route | Market, Trader |
+| Currency | 120 | Writing | establish a trade route | Market |
 | Horseback Riding | 120 | Animal Husbandry | build a pasture | Horseman |
 | Iron Working | 120 | Bronze Working | mine iron | Swordsman |
 | Shipbuilding | 200 | Sailing | own two galleys | Quadrireme, embarking |
 | Engineering | 200 | The Wheel | build Ancient Walls | Roads bridge rivers |
 
-Bronze Working's boost needs barbarians, which this simulation does not have. Two players meet when any of their units or cities come within three tiles.
+Bronze Working's boost needs barbarians, which this simulation does not have. Civ VI unlocks Traders with the Foreign Trade civic; here Writing does, so that a trade route can boost Currency. Two players meet when any of their units or cities come within three tiles.
 
 ### Units, buildings and tile improvements
 
@@ -394,7 +394,7 @@ Bronze Working's boost needs barbarians, which this simulation does not have. Tw
 | --- | --- | --- | --- | --- | --- |
 | Settler | 80 (+30 each) | — | — | 2 | 2 citizens |
 | Builder | 50 | — | — | 2 | 3 charges |
-| Trader | 40 | — | — | 2 | Currency |
+| Trader | 40 | — | — | 2 | Writing |
 | Warrior | 40 | 20 | — | 2 | — |
 | Slinger | 35 | 5 | 15 (1) | 2 | — |
 | Archer | 60 | 15 | 25 (2) | 2 | Archery |
@@ -437,7 +437,7 @@ A builder places fishing boats on a coastal tile next to the land it stands on.
 
 ### Movement, roads and ships
 
-Units have Civ VI's movement points: flat land costs 1, hills and forest one more each, and crossing a river without a bridge, embarking or disembarking uses all remaining movement. A unit with full movement can always enter one tile. Entering a tile next to an enemy military unit ends the move (zone of control). One military and one civilian unit may share a tile; a military unit that enters a tile holding only enemy civilians captures them.
+Units have Civ VI's movement points: flat land costs 1, hills and forest one more each, and crossing a river without a bridge, embarking or disembarking uses all remaining movement. A unit with full movement can always enter one tile. Entering a tile next to an enemy military unit ends the move (zone of control). One military and one civilian unit may share a tile; a military unit that enters a tile holding only an enemy civilian captures it. A captured civilian changes sides, keeps its remaining charges, and can act on its new side's next turn.
 
 **Roads** cost one movement point between road tiles, whatever the terrain, and bridge rivers once Engineering is known. City tiles count as roads. Civ VI lays roads along trade routes, and so does this simulation: a **trader** opens a domestic route from its nearest city to the nearest other city it can reach over land, lays a road along the way, and becomes the route. Each route adds 1 food and 1 production to its origin city for the rest of the game. A civilization has one route, plus one per Market.
 
@@ -447,7 +447,7 @@ Units have Civ VI's movement points: flat land costs 1, hills and forest one mor
 
 Combat uses the siege's damage formula. A unit loses one strength for every 10 hit points of damage, as in Civ VI. Defenders gain the terrain's defense (hills and forest +3 each) and +5 against melee attacks across a river; spearmen gain +10 against cavalry. Ranged attacks draw no retaliation. A melee unit that destroys a land unit moves into its tile.
 
-A city has 100 health and defends with its owner's strongest available melee unit's strength plus 8 (28 with warriors, like the siege's normal city). It heals 10 health in any turn it is not damaged. Walls, rams and ranged attacks work as in the siege: melee attacks deal half damage to walls unless a ram stands next to the city, and ranged attacks cannot take a city's last hit point. Walled cities strike the weakest enemy unit within two tiles each turn with the owner's strongest ranged strength (15, or 25 with archers). A melee unit, or a galley, that brings a city to zero health captures it: the city keeps its territory, buildings and improvements, loses a citizen and its walls, drops to 50 health, and any garrison dies. A captured capital no longer has a Palace.
+A city has 100 health and defends with its owner's strongest available melee unit's strength plus 8 (28 with warriors, like the siege's normal city). It heals 10 health in any turn it is not damaged. Walls, rams and ranged attacks work as in the siege: melee attacks deal half damage to walls unless a ram stands next to the city, and ranged attacks cannot take a city's last hit point. Walled cities strike the weakest enemy unit within two tiles each turn with the owner's strongest ranged strength (15, or 25 with archers). A melee unit, or a galley, that brings a city to zero health captures it: the city keeps its territory, improvements and other buildings, but loses a citizen and its walls, which its new owner can build again. It drops to 50 health, any garrison dies, and any civilian inside is captured. A captured capital no longer has a Palace.
 
 Units heal 20 a turn in their own city, 15 in friendly territory, 10 in neutral and 5 in enemy territory if they neither moved nor attacked; ships heal only in friendly territory.
 

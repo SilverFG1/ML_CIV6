@@ -867,7 +867,7 @@ class EmpireGame:
             if civilian is not None and civilian.owner != unit.owner:
                 if not unit.spec.military or self.embarked(unit) or unit.spec.unit_class == 'support':
                     break
-                self._kill(civilian, unit.owner)
+                self._capture_civilian(civilian, unit.owner)
             self._relocate(unit, step)
             unit.moves = max(0.0, unit.moves - cost)
             unit.acted = moved = True
@@ -1016,7 +1016,7 @@ class EmpireGame:
                 and not self.blocked(unit, target_position) and target_position not in self.city_at):
             civilian = self.civilian_at.get(target_position)
             if civilian is not None and civilian.owner != unit.owner:
-                self._kill(civilian, unit.owner)
+                self._capture_civilian(civilian, unit.owner)
             self._relocate(unit, target_position)
 
     def _damage_unit(self, unit, amount, by, by_kind=None):
@@ -1031,6 +1031,13 @@ class EmpireGame:
         self._event('unit_killed', player=unit.owner, unit=unit.kind, military=unit.spec.military, by=by)
         if by_kind == 'slinger' and by is not None:
             self._boost(by, 'slinger_kill')
+
+    def _capture_civilian(self, unit, by):
+        """Hand a civilian to the player whose military unit takes its tile; it can move on that player's next turn."""
+        loser = unit.owner
+        unit.owner, unit.target, unit.moves = by, None, 0.0
+        self._event('civilian_captured', player=loser, unit=unit.kind, military=False, by=by)
+        self._check_elimination(loser)
 
     def _attack_city(self, unit, city):
         ranged = unit.spec.ranged
@@ -1064,13 +1071,17 @@ class EmpireGame:
 
     def _capture(self, city, unit):
         loser = city.owner
-        for layer in (self.military_at, self.civilian_at):
-            occupant = layer.get(city.position)
-            if occupant is not None and occupant.owner == loser:
-                self._kill(occupant, unit.owner)
+        garrison, civilian = self.military_at.get(city.position), self.civilian_at.get(city.position)
+        if garrison is not None and garrison.owner == loser:
+            self._kill(garrison, unit.owner)
+        if civilian is not None and civilian.owner == loser:
+            self._capture_civilian(civilian, unit.owner)
         self.players[loser].routes = [r for r in self.players[loser].routes if city.id not in r]
         city.owner = unit.owner
-        city.hp, city.wall_hp = float(CAPTURED_CITY_HP), 0.0
+        city.hp = float(CAPTURED_CITY_HP)
+        # The walls fall with the city, so its new owner can build them again.
+        city.wall_hp = city.wall_hp_max = 0.0
+        city.buildings = [name for name in city.buildings if name != 'ancient_walls']
         city.population = max(1, city.population - 1)
         city.item, city.production, city.food = None, 0.0, 0.0
         city.damaged = True
@@ -1917,7 +1928,7 @@ class EmpireGame:
         reward = REWARD_SCALE * (self.score(0) - score_before)
         for event in self.events:
             kind = event['type']
-            if kind == 'unit_killed':
+            if kind in ('unit_killed', 'civilian_captured'):
                 value = .5 if event['military'] else .25
                 if event['player'] == 0:
                     reward -= value

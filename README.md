@@ -437,7 +437,7 @@ A builder places fishing boats on a coastal tile next to the land it stands on.
 
 ### Movement, roads and ships
 
-Units have Civ VI's movement points: flat land costs 1, hills and forest one more each, and crossing a river without a bridge, embarking or disembarking uses all remaining movement. A unit with full movement can always enter one tile. Entering a tile next to an enemy military unit ends the move (zone of control). One military and one civilian unit may share a tile; a military unit that enters a tile holding only an enemy civilian captures it. A captured civilian changes sides, keeps its remaining charges, and can act on its new side's next turn.
+Units have Civ VI's movement points: flat land costs 1, hills and forest one more each, and crossing a river without a bridge, embarking or disembarking uses all remaining movement. A unit with full movement can always enter one tile. Entering a tile next to an enemy military unit ends the move (zone of control). One military and one civilian unit may share a tile; a military unit that enters a tile holding only an enemy civilian captures it, unless it is embarked or a battering ram. A captured civilian changes sides, keeps its remaining charges, and can act on its new side's next turn.
 
 **Roads** cost one movement point between road tiles, whatever the terrain, and bridge rivers once Engineering is known. City tiles count as roads. Civ VI lays roads along trade routes, and so does this simulation: a **trader** opens a domestic route from its nearest city to the nearest other city it can reach over land, lays a road along the way, and becomes the route. Each route adds 1 food and 1 production to its origin city for the rest of the game. A civilization has one route, plus one per Market.
 
@@ -466,6 +466,8 @@ Each turn, every entity of your civilization makes one decision, so an observati
 | Trader | turns left, whether a route is available | open a route, hold |
 
 The odds are the exact chances that an attack succeeds and that the retaliation kills the attacker, computed from the combat formula. Nothing depends on map coordinates.
+
+A hunting unit attacks an enemy unit in reach. Otherwise it heads for whichever enemy it can get at soonest: a unit it could attack, or a lone civilian it could capture, but none inside a city. Land units that cross water to hunt, defend or besiege go ashore before they fight.
 
 ### How the empire learner works
 

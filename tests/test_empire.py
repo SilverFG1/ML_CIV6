@@ -62,6 +62,13 @@ def holding(decision):
     return None
 
 
+def follow(env, unit, option, turns):
+    """Give unit the same order for some turns while everything else stands still."""
+    for _ in range(turns):
+        env._reset_moves()
+        env._order(unit, unit.decision_kind, option)
+
+
 class RulesTests(unittest.TestCase):
     def test_amenities_and_moods(self):
         self.assertEqual([R.amenities_required(n) for n in range(1, 8)], [0, 0, 1, 1, 2, 2, 3])
@@ -473,6 +480,17 @@ class MovementTests(unittest.TestCase):
         self.assertEqual((enemy.position, builder.position, builder.owner), ((4, 4), (4, 4), 1))
         self.assertAlmostEqual(env._reward(score, 'ongoing'), -.75)
 
+    def test_units_that_cannot_capture_go_around_enemy_civilians(self):
+        env = self.env
+        found(env, 1, (8, 7))
+        builder = env._add_unit(1, 'builder', (4, 4))
+        ram = env._add_unit(0, 'battering_ram', (3, 4))
+        self.assertTrue(env.blocked(ram, builder.position))
+        for _ in range(3):
+            env._reset_moves()
+            env.travel(ram, [(6, 4)])
+        self.assertEqual((ram.position, builder.owner), ((6, 4), 1))
+
 
 class NavalTests(unittest.TestCase):
     def setUp(self):
@@ -653,6 +671,77 @@ class CombatTests(unittest.TestCase):
         self.assertTrue(all(env.tile_owner[p].owner == 0 for p in capital.territory))
         self.assertEqual(env._conquest(), 'win')
         self.assertFalse(env.players[1].alive)
+
+
+class OrderTests(unittest.TestCase):
+    """Orders to close in on an enemy have to end where the unit can attack or capture it."""
+
+    def scene(self, *units, strait=False, known=(), rival_cities=()):
+        """A blank map with a distant city for each side, rival_cities and units given as (owner, kind, position)."""
+        env = self.env = blank(make_game())
+        for x in range(env.config.width if strait else 0):
+            for y in (3, 4, 5):
+                env.map.grid[(x, y)].set_terrain('COAST')
+        env._city_version += 1
+        found(env, 0, (1, 0))
+        for position in ((8, 8), *rival_cities):
+            found(env, 1, position)
+        env.players[0].known.update(known)
+        return [env._add_unit(*unit) for unit in units]
+
+    def test_hunting_units_capture_lone_civilians(self):
+        for hunter, civilian, strait in (('warrior', 'settler', False), ('archer', 'builder', False),
+                                         ('horseman', 'trader', False), ('galley', 'settler', True),
+                                         ('quadrireme', 'builder', True)):
+            with self.subTest(hunter=hunter, civilian=civilian):
+                unit, prey = self.scene((0, hunter, (2, 4)), (1, civilian, (6, 4)), strait=strait)
+                follow(self.env, unit, 'hunt', 2)
+                self.assertEqual((prey.owner, prey.position, unit.position), (0, (6, 4), (6, 4)))
+
+    def test_hunting_units_fight_the_guard_before_taking_a_civilian(self):
+        unit, prey, guard = self.scene((0, 'warrior', (2, 4)), (1, 'settler', (4, 4)), (1, 'slinger', (4, 4)))
+        guard.hp = 1
+        follow(self.env, unit, 'hunt', 1)
+        self.assertEqual((unit.position, prey.owner), ((3, 4), 1))
+        follow(self.env, unit, 'hunt', 1)
+        self.assertEqual((guard.hp, prey.owner, unit.position), (0, 0, (4, 4)))
+
+    def test_hunting_units_pass_over_enemies_they_cannot_attack_or_capture(self):
+        shipbuilding = ('shipbuilding',)
+        for name, hunter, near, far, setting in (
+                ('civilian in a city', ('warrior', (2, 4)), ('builder', (5, 4)), ('builder', (4, 8)),
+                 {'rival_cities': [(5, 4)]}),
+                ('garrison in a city', ('warrior', (2, 4)), ('slinger', (5, 4)), ('builder', (4, 8)),
+                 {'rival_cities': [(5, 4)]}),
+                ('far shore', ('warrior', (4, 2)), ('builder', (4, 6)), ('builder', (9, 1)), {'strait': True}),
+                ('civilian at sea', ('warrior', (4, 2)), ('builder', (4, 4)), ('builder', (9, 1)),
+                 {'strait': True, 'known': shipbuilding}),
+                ('soldier at sea', ('warrior', (4, 2)), ('warrior', (4, 3)), ('builder', (9, 1)),
+                 {'strait': True, 'known': shipbuilding}),
+                ('ashore, from a ship', ('galley', (1, 4)), ('builder', (3, 2)), ('builder', (8, 4)), {'strait': True}),
+                ('inland, from a ship', ('galley', (1, 4)), ('slinger', (3, 0)), ('builder', (8, 4)), {'strait': True})):
+            with self.subTest(name):
+                unit, safe, prey = self.scene((0, *hunter), (1, *near), (1, *far), **setting)
+                follow(self.env, unit, 'hunt', 6)
+                self.assertEqual((prey.owner, safe.owner, safe.hp), (0, 1, 100))
+
+    def test_land_units_that_cross_water_go_ashore_to_fight(self):
+        crossing = {'strait': True, 'known': ('shipbuilding',)}
+        unit, prey = self.scene((0, 'warrior', (4, 2)), (1, 'slinger', (4, 6)), **crossing)
+        follow(self.env, unit, 'hunt', 5)
+        self.assertFalse(self.env.embarked(unit))
+        self.assertLess(prey.hp, 100)
+        # An embarked unit cannot capture, so it has to land beside a civilian on the shore first.
+        unit, prey = self.scene((0, 'warrior', (4, 2)), (1, 'builder', (4, 6)), **crossing)
+        follow(self.env, unit, 'hunt', 6)
+        self.assertEqual((prey.owner, unit.position), (0, (4, 6)))
+        for fighter in ('swordsman', 'archer'):
+            with self.subTest(besieging=fighter):
+                unit, = self.scene((0, fighter, (4, 2)), rival_cities=[(4, 6)], **crossing)
+                city = self.env.city_at[(4, 6)]
+                follow(self.env, unit, 'siege', 5)
+                self.assertFalse(self.env.embarked(unit))
+                self.assertLess(city.hp, 100)
 
 
 class GameTests(unittest.TestCase):

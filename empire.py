@@ -811,13 +811,20 @@ class EmpireGame:
             return 1
         return ALL_MOVES if river else cell.movement_cost
 
-    def blocked(self, unit, position):
-        """Whether another unit stops unit from entering a tile (an enemy civilian is captured instead)."""
+    def blocked(self, unit, position, origin=None):
+        """Whether another unit stops unit from stepping onto a tile from origin (by default, where it stands).
+
+        A military unit captures an enemy civilian instead, but not while it is embarked or if it is a support unit.
+        """
         military, civilian = self.military_at.get(position), self.civilian_at.get(position)
-        if unit.spec.military:
-            return military is not None and military is not unit
-        return ((civilian is not None and civilian is not unit)
-                or (military is not None and military.owner != unit.owner))
+        if not unit.spec.military:
+            return ((civilian is not None and civilian is not unit)
+                    or (military is not None and military.owner != unit.owner))
+        if civilian is not None and civilian.owner != unit.owner:
+            embarked = unit.spec.domain == 'land' and self.map.grid[origin or unit.position].is_water
+            if embarked or not unit.spec.can_attack:
+                return True
+        return military is not None and military is not unit
 
     def search(self, unit, goals=(), limit=40):
         """Cheapest movement cost from unit to the tiles it can reach, ignoring zones of control.
@@ -836,7 +843,7 @@ class EmpireGame:
                 break
             for neighbor in adjacent[position]:
                 step = self.step_cost(unit, position, neighbor)
-                if step is None or self.blocked(unit, neighbor):
+                if step is None or self.blocked(unit, neighbor, position):
                     continue
                 total = cost + (unit.max_moves if step == ALL_MOVES else step)
                 if total < costs.get(neighbor, math.inf):
@@ -865,8 +872,6 @@ class EmpireGame:
                 break
             civilian = self.civilian_at.get(step)
             if civilian is not None and civilian.owner != unit.owner:
-                if not unit.spec.military or self.embarked(unit) or unit.spec.unit_class == 'support':
-                    break
                 self._capture_civilian(civilian, unit.owner)
             self._relocate(unit, step)
             unit.moves = max(0.0, unit.moves - cost)
@@ -1785,18 +1790,30 @@ class EmpireGame:
         self.attack(unit, best[0])
         return True
 
-    def _engage(self, unit, targets):
-        """Attack one of targets if possible, otherwise close in and attack if movement remains."""
-        if not targets or self._strike(unit, targets):
-            return
+    def _approach_tiles(self, unit, target):
+        """Tiles from which unit could attack target, or a lone civilian's own tile, where unit would capture it."""
+        position, sea = target.position, unit.spec.domain == 'sea'
+        afloat = self.map.grid[position].is_water
+        if isinstance(target, Unit):
+            if position in self.city_at:
+                return []  # Attacks would hit the city instead.
+            if not target.spec.military:
+                # Ships capture at sea and land units ashore, once any guard is gone.
+                return [position] if afloat == sea and position not in self.military_at else []
+            if afloat and not sea and not unit.spec.ranged:
+                return []  # From land, only ranged units can attack at sea.
         reach = unit.spec.attack_range if unit.spec.ranged else 1
-        goals = set()
-        for target in targets:
-            for p in self._within(target.position, reach):
-                if p != target.position and p not in self.city_at:
-                    goals.add(p)
-        if unit.position not in goals:
-            self.travel(unit, goals)
+        return [p for p in self._within(position, reach)
+                if p != position and p not in self.city_at and self.map.grid[p].is_water == sea]
+
+    def _engage(self, unit, targets):
+        """Attack one of targets if possible, otherwise close in on the one unit can get at soonest.
+
+        Closing in on a lone civilian captures it; next to anything else, unit attacks if it has movement left.
+        """
+        if self._strike(unit, targets):
+            return
+        self.travel(unit, {p for target in targets for p in self._approach_tiles(unit, target)})
         self._strike(unit, targets)
 
     def _nearest(self, unit, things):
@@ -1833,8 +1850,7 @@ class EmpireGame:
             threats = self._nearest(unit, self.threats(owner))
             self._engage(unit, threats[:1] + [t for t in threats[1:] if t in self.attack_targets(unit)])
         elif option == 'hunt':
-            near = self._nearest(unit, enemy_units)
-            self._engage(unit, near[:1] + [t for t in near[1:] if t in self.attack_targets(unit)])
+            self._engage(unit, enemy_units)
         elif option == 'siege':
             if not enemy_cities:
                 return
@@ -1853,8 +1869,7 @@ class EmpireGame:
     def _naval_order(self, unit, option):
         owner = unit.owner
         if option == 'hunt':
-            near = self._nearest(unit, [u for u in self.units if u.owner != owner])
-            self._engage(unit, near[:1] + [t for t in near[1:] if t in self.attack_targets(unit)])
+            self._engage(unit, [u for u in self.units if u.owner != owner])
         elif option == 'raid':
             cities = self._nearest(unit, [c for c in self.cities if c.owner != owner and self.coastal(c.position)])
             if cities:

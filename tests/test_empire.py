@@ -4,6 +4,7 @@ import math
 import random
 import unittest
 
+import empire_policy
 import empire_rules as R
 from class_hex import hex_distance
 from empire import (ALL_MOVES, DECISION_KINDS, OPTION_INDEX, City, Decision, EmpireConfig, EmpireGame,
@@ -753,6 +754,51 @@ class OrderTests(unittest.TestCase):
                 follow(self.env, unit, 'siege', 5)
                 self.assertFalse(self.env.embarked(unit))
                 self.assertLess(city.hp, 100)
+
+
+class HeuristicTests(unittest.TestCase):
+    def scene(self, *units, city=(1, 1), rival_city=(8, 8)):
+        """A blank map with one city for each side and units given as (owner, kind, position)."""
+        env = self.env = blank(make_game())
+        for owner, position in enumerate((city, rival_city)):
+            found(env, owner, position)
+        return [env._add_unit(*unit) for unit in units]
+
+    def advice(self, unit):
+        """The option the heuristic picks for unit."""
+        decisions = self.env._build_decisions(unit.owner)
+        choices = empire_policy.choose(self.env, unit.owner, decisions, random.Random(1))
+        return next(DECISION_KINDS[decision.kind].options[index] for decision, index in zip(decisions, choices)
+                    if decision.entity == unit.id)
+
+    def test_healthy_units_hunt_lone_civilians_within_three_hexes(self):
+        for owner in (0, 1):  # The rival plays by the same rules as the demonstrations.
+            for kind in ('settler', 'builder', 'trader'):
+                with self.subTest(owner=owner, kind=kind):
+                    unit, civilian = self.scene((owner, 'warrior', (4, 4)), (1 - owner, kind, (7, 4)))
+                    self.assertEqual(self.advice(unit), 'hunt')
+                    self.env._relocate(civilian, (8, 4))
+                    self.assertNotEqual(self.advice(unit), 'hunt')
+        guard, civilian = self.scene((0, 'warrior', (1, 1)), (1, 'builder', (3, 3)))
+        self.assertEqual(self.advice(guard), 'hunt')  # Even a city's only defender, while nothing threatens it.
+
+    def test_units_with_something_better_to_do_leave_civilians_alone(self):
+        unit, civilian = self.scene((0, 'warrior', (4, 4)), (1, 'builder', (6, 4)))
+        unit.hp = 30
+        self.assertNotEqual(self.advice(unit), 'hunt')
+        guard, _, _ = self.scene((0, 'warrior', (1, 1)), (1, 'builder', (3, 3)), (1, 'swordsman', (4, 2)))
+        self.assertEqual(self.advice(guard), 'fortify')  # A threat within four hexes keeps guards at their posts.
+        unit, _, _ = self.scene((0, 'warrior', (4, 4)), (1, 'builder', (3, 4)), (1, 'swordsman', (5, 4)))
+        unit.hp = 60
+        self.assertNotEqual(self.advice(unit), 'hunt')  # A hunt would attack the swordsman first, at poor odds.
+        unit, _, _ = self.scene((0, 'warrior', (4, 4)), (1, 'builder', (7, 4)), (1, 'swordsman', (7, 4)))
+        self.assertNotEqual(self.advice(unit), 'hunt')  # Guarded.
+        unit, _ = self.scene((0, 'warrior', (6, 6)), (1, 'builder', (8, 8)))
+        self.assertNotEqual(self.advice(unit), 'hunt')  # Inside its city.
+        ram, _ = self.scene((0, 'battering_ram', (4, 4)), (1, 'builder', (5, 4)))
+        self.assertNotEqual(self.advice(ram), 'hunt')
+        unit, _, _ = self.scene((0, 'warrior', (4, 4)), (0, 'builder', (6, 4)), (1, 'warrior', (8, 7)))
+        self.assertNotEqual(self.advice(unit), 'hunt')  # Its own side's builder.
 
 
 class GameTests(unittest.TestCase):

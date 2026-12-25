@@ -1790,7 +1790,7 @@ class EmpireGame:
         self.attack(unit, best[0])
         return True
 
-    def _approach_tiles(self, unit, target):
+    def approach_tiles(self, unit, target):
         """Tiles from which unit could attack target, or a lone civilian's own tile, where unit would capture it."""
         position, sea = target.position, unit.spec.domain == 'sea'
         afloat = self.map.grid[position].is_water
@@ -1813,7 +1813,7 @@ class EmpireGame:
         """
         if self._strike(unit, targets):
             return
-        self.travel(unit, {p for target in targets for p in self._approach_tiles(unit, target)})
+        self.travel(unit, {p for target in targets for p in self.approach_tiles(unit, target)})
         self._strike(unit, targets)
 
     def _nearest(self, unit, things):

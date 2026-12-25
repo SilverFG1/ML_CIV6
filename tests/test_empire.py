@@ -788,7 +788,8 @@ class HeuristicTests(unittest.TestCase):
         unit.hp = 30
         self.assertNotEqual(self.advice(unit), 'hunt')
         guard, _, _ = self.scene((0, 'warrior', (1, 1)), (1, 'builder', (3, 3)), (1, 'swordsman', (4, 2)))
-        self.assertEqual(self.advice(guard), 'fortify')  # A threat within four hexes keeps guards at their posts.
+        for guard.hp in (100, 50, 45):
+            self.assertEqual(self.advice(guard), 'fortify')  # A threat within four hexes keeps guards at their posts.
         unit, _, _ = self.scene((0, 'warrior', (4, 4)), (1, 'builder', (3, 4)), (1, 'swordsman', (5, 4)))
         unit.hp = 60
         self.assertNotEqual(self.advice(unit), 'hunt')  # A hunt would attack the swordsman first, at poor odds.

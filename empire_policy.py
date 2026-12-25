@@ -244,7 +244,7 @@ def _land(env, plan, decision, rng):
     if unit.hp < 40:
         holder = env.tile_owner.get(unit.position)
         return 'fortify' if home or (holder is not None and holder.owner == plan.owner) else 'garrison'
-    if best is None and 'hunt' in names and _civilian_near(env, unit):
+    if best is None and unit.hp >= 50 and 'hunt' in names and _civilian_near(env, unit):
         return 'hunt'
     if unit.id in plan.guards:
         escort = _escort_needed(env, plan, unit)

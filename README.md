@@ -486,16 +486,16 @@ Held-out results over 100 evaluation games (seeds 100007–100106) against the h
 
 | Map | Policy | Wins | Losses | Score | Rival score | Cities | Population | Gold left |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| continents | learned (3 seeds) | 3%, 6%, 2% | 97%, 94%, 97% | 67.4, 67.6, 72.2 | 114.7–119.4 | 3.4–3.7 | 17.4–19.4 | 171–223 |
+| continents | learned (3 seeds) | 22%, 24%, 23% | 78%, 74%, 77% | 81.3, 79.5, 76.8 | 104.8–108.4 | 4.2–4.4 | 21.4–23.5 | 170–193 |
 | continents | heuristic | 47% | 50% | 98.6 | 99.8 | 5.4 | 29.0 | 94 |
 | continents | random | 4% | 96% | 45.2 | 99.8 | 2.1 | 9.0 | 53 |
-| islands | learned | 22% | 78% | 86.3 | 103.0 | 4.4 | 24.4 | 400 |
+| islands | learned | 16% | 83% | 86.4 | 105.4 | 4.2 | 24.8 | 185 |
 | islands | heuristic | 42% | 50% | 98.6 | 100.8 | 4.8 | 29.5 | 111 |
 | islands | random | 0% | 100% | 51.6 | 114.4 | 2.5 | 10.1 | 56 |
 
-The learned policy plays a whole civilization: it expands to about four cities, researches nearly all 15 technologies, improves tiles, trades and fights. It outscores random play but not the heuristic it learns from, which wins about half its games against an identical rival. The heuristic's roughly even record against itself is consistent with the mirrored map and alternating turn order being fair.
+The learned policy plays a whole civilization: it expands to about four cities, researches nearly all 15 technologies, improves tiles, trades, fights and hunts lone civilians, and wins about one game in five against the heuristic. That is far better than random play but still below the heuristic it learns from, which wins about half its games against an identical rival. The heuristic's roughly even record against itself is consistent with the mirrored map and alternating turn order being fair.
 
-On islands the learner wins about one game in five, but on continents only 2–6%, no more often than random play. The heuristic hunts lone civilians and the learner's land units almost never do, because their features do not show when one is near: in 40 replayed games with each continents model, the learner lost about 8 builders and settlers a game to capture and took between one and two. Its cities there reach about 18 citizens against the heuristic's 29, and it still ends with more unspent gold.
+On continents the learner reaches about 23 citizens in all against the heuristic's 29, and still ends with more unspent gold. It also loses more civilians than it takes: 6–9 builders and settlers a game against about 4, in 40 replayed games with each continents model.
 
 How the learner got here, measured on held-out games against the heuristic rival:
 
@@ -506,7 +506,8 @@ How the learner got here, measured on held-out games against the heuristic rival
 - Labelling the learner's own states with the heuristic's choices raised wins on continents to 23–30% after 500 episodes (14% on islands), against the heuristic as it then was, which spent gold only on settlers, builders and emergency defenders. That learner ended games with 540–680 unspent gold.
 - With the heuristic also spending its surplus gold, the rival grew stronger, and the learner still hoarded about 580 gold, because a city's features did not show its treasury. The treasury feature brought unspent gold down to 164–227 on continents, where that learner won 17–20% of its games (17% on islands).
 - After fixes to the rules (cities with fractional housing no longer slow down too early, captured civilians change sides, captured cities lose their walls, and Traders come with Writing) and to orders (hunting units capture civilians, and land units that cross water go ashore to fight), the same learner still won 19% of its games on both maps.
-- Then the heuristic began to hunt lone civilians. On continents it beats its previous version in about four of five games, and the learner, retrained against it, fell to the results above. Its land units have since been shown when a lone civilian is near, which the results above do not include yet.
+- Then the heuristic began to hunt lone civilians. On continents it beats its previous version in about four of five games, and the learner, retrained against it, won only 2–6% of its games there (22% on islands). It lost about 8 civilians a game and hunted less than once, because its land units' features did not show when a civilian was near.
+- Showing land units when they could capture a lone civilian within 3 hexes gave the results above. The learner now gives about 15 hunt orders a game on continents.
 
 Each learned evaluation takes the greedy policy, without the heuristic. A training episode takes about 0.6 seconds.
 

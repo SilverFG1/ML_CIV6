@@ -1922,14 +1922,17 @@ class EmpireGame:
         order = [p.index for p in self.players]
         if self.turn_number % 2 == 0:
             order = order[1:] + order[:1]
+        # Everyone chooses before anyone moves, as player 0 has to: seeing its move first would favour the rival.
+        plans = {0: (self._decisions, choices)}
+        for player in self.players[1:]:
+            if player.alive:
+                decisions = self._build_decisions(player.index)
+                plans[player.index] = decisions, empire_policy.choose(self, player.index, decisions, self.rng)
         for index in order:
             if self._conquest() != 'ongoing':
                 break
-            if index == 0:
-                self._play(0, self._decisions, choices)
-            elif self.players[index].alive:
-                decisions = self._build_decisions(index)
-                self._play(index, decisions, empire_policy.choose(self, index, decisions, self.rng))
+            if index in plans:
+                self._play(index, *plans[index])
         if self._conquest() == 'ongoing':
             self._end_turn()
         outcome = self._outcome()

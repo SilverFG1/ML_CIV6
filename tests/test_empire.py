@@ -3,6 +3,7 @@
 import math
 import random
 import unittest
+from unittest.mock import patch
 
 import empire_policy
 import empire_rules as R
@@ -873,6 +874,25 @@ class GameTests(unittest.TestCase):
             _, _, done = solo.step(solo.guided_action(random.Random(1)))
         self.assertEqual(solo.last_info['outcome'], 'timeout')
         self.assertGreater(solo.score(0), 0)
+
+    def test_the_rival_chooses_its_orders_before_player_0_moves(self):
+        env = blank(make_game())
+        found(env, 0, (1, 1))
+        found(env, 1, (8, 7))
+        warrior = env._add_unit(0, 'warrior', (2, 2))
+        env._decisions = env._build_decisions(0)
+        choose, seen = empire_policy.choose, []
+
+        def spy(game, owner, *rest):
+            seen.append((owner, warrior.position))
+            return choose(game, owner, *rest)
+
+        with patch.object(empire_policy, 'choose', spy):
+            for turn in (1, 2):  # Player 0 moves first on the first turn and second on the next.
+                start = warrior.position
+                act(env, lambda d: 'siege' if d.kind == 'land' else holding(d))
+                self.assertEqual((env.turn_number, seen.pop()), (turn, (1, start)))
+                self.assertNotEqual(warrior.position, start)
 
     def test_losing_the_last_settler_before_founding_a_city_ends_the_game(self):
         for owner, outcome, reward in ((0, 'win', 10), (1, 'loss', -10)):

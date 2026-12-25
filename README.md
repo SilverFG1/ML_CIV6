@@ -320,7 +320,7 @@ python run_game.py --episodes 200 --unit-count 3 --unit-types warrior spearman b
 
 ## Empire mode
 
-`--mode empire` plays a whole civilization instead of a single siege. You (the learner) and a rival played by the rule-based heuristic each start with a settler and a warrior, found cities, grow them, research technologies, trade, and fight. With a rival, the map is mirrored top to bottom, so neither start is favoured, and the two civilizations alternate moving first each turn.
+`--mode empire` plays a whole civilization instead of a single siege. You (the learner) and a rival played by the rule-based heuristic each start with a settler and a warrior, found cities, grow them, research technologies, trade, and fight. With a rival, the map is mirrored top to bottom, so neither start is favoured, and the two civilizations alternate moving first each turn. Both choose their orders before either moves.
 
 ```powershell
 python run_game.py --mode empire --episodes 1000 --eval-episodes 100 --model-path runs/empire/model.json --metrics-dir runs/empire --fresh

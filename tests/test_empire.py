@@ -802,6 +802,38 @@ class HeuristicTests(unittest.TestCase):
         unit, _, _ = self.scene((0, 'warrior', (4, 4)), (0, 'builder', (6, 4)), (1, 'warrior', (8, 7)))
         self.assertNotEqual(self.advice(unit), 'hunt')  # Its own side's builder.
 
+    def sees_prey(self, decision):
+        return dict(zip(DECISION_KINDS['land'].features, decision.features))['prey']
+
+    def test_land_units_see_lone_civilians_they_could_capture(self):
+        warrior = (0, 'warrior', (4, 4))
+        for name, unit, others, prey in (
+                ('in range', warrior, [(1, 'builder', (7, 4))], 1),
+                ('out of range', warrior, [(1, 'builder', (8, 4))], 0),
+                ('guarded', warrior, [(1, 'settler', (6, 4)), (1, 'slinger', (6, 4))], 0),
+                ('inside its city', (0, 'warrior', (6, 6)), [(1, 'builder', (8, 8))], 0),
+                ('its own side', warrior, [(0, 'builder', (6, 4))], 0),
+                ('soldiers only', warrior, [(1, 'slinger', (6, 4))], 0),
+                ('cannot capture', (0, 'battering_ram', (4, 4)), [(1, 'builder', (5, 4))], 0)):
+            with self.subTest(name):
+                unit = self.scene(unit, *others)[0]
+                decision = next(d for d in self.env._build_decisions(0) if d.entity == unit.id)
+                self.assertEqual(self.sees_prey(decision), prey)
+
+    def test_the_heuristic_never_hunts_a_civilian_that_the_learner_cannot_see(self):
+        env = EmpireGame(EmpireConfig(turn_limit=60), seed=6)
+        env.reset(seed=6)
+        rng, done, hunts = random.Random(6), False, 0
+        while not done:
+            action = env.guided_action(rng)
+            for decision, index in zip(env.observe(), action):
+                contact = decision.kind == 'land' and decision.features[DECISION_KINDS['land'].features.index('contact')]
+                if decision.kind == 'land' and not contact and index == OPTION_INDEX['land']['hunt']:
+                    hunts += 1
+                    self.assertEqual(self.sees_prey(decision), 1)
+            _, _, done = env.step(action)
+        self.assertGreater(hunts, 0)
+
 
 class GameTests(unittest.TestCase):
     def test_decisions_are_well_formed_through_random_and_heuristic_games(self):

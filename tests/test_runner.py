@@ -798,6 +798,18 @@ class EmpireRunnerTests(unittest.TestCase):
         self.assertEqual(agent.discount_factor, 0.97)
         self.assertEqual(agent.observation_schema, empire.OBSERVATION_SCHEMA)
 
+    def test_models_that_saw_the_empire_differently_have_to_be_retrained(self):
+        path = self.root / "model.json"
+        command = ["--mode", "empire", "--turn-limit", "12", "--width", "10", "--height", "9", "--log-every", "0",
+                   "--model-path", str(path), "--metrics-dir", str(self.root / "metrics")]
+        with contextlib.redirect_stdout(io.StringIO()):
+            run_game.main([*command, "--episodes", "1", "--eval-episodes", "0"])
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        saved["observation_schema"] = "ml_civ6.empire.v1"  # Before land units saw civilians nearby.
+        path.write_text(json.dumps(saved), encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "use --fresh to retrain"):
+            run_game.main([*command, "--episodes", "0", "--eval-episodes", "1"])
+
     def test_flags_from_the_other_mode_and_mismatched_learners_are_rejected(self):
         for extra, message in [(("--unit-count", "2"), "unit-count"), (("--economy",), "economy"),
                                (("--agent", "tactical"), "empire learner"), (("--shaping", "1"), "shaping"),

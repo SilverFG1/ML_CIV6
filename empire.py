@@ -43,9 +43,11 @@ CITY_NAMES = (
     ('Ottertopia', 'Minkmoor', 'Stoatfield', 'Ferretford', 'Badgerburg', 'Martenmere', 'Sablestead',
      'Ermineholm', 'Polecat Point', 'Wolverwick'),
 )
-OBSERVATION_SCHEMA = 'ml_civ6.empire.v1'
+OBSERVATION_SCHEMA = 'ml_civ6.empire.v2'
 # A city's treasury feature: short of the price, within this reserve above it, or richer.
 TREASURY_RESERVE = 100
+# How close a lone enemy civilian has to be for a land unit to notice and hunt it, as in the siege.
+HUNT_RANGE = 3
 # A movement cost that uses all of a unit's remaining movement: crossing a river
 # without a bridge, embarking and disembarking.
 ALL_MOVES = 'all'
@@ -83,8 +85,8 @@ DECISION_KINDS = {
     'builder': DecisionKind(('stage', 'here', 'targets', 'distance', 'charges', 'threat'),
                             (3, 3, 3, 3, 2, 2), ('improve', 'goto_resource', 'goto_tile', 'hold')),
     'land': DecisionKind(('stage', 'unit_type', 'health', 'threat', 'contact', 'odds', 'enemy_city', 'balance',
-                          'territory', 'post', 'escort'),
-                         (3, len(R.LAND_MILITARY) - 1, 3, 2, 2, 3, 3, 2, 2, 2, 1),
+                          'territory', 'post', 'escort', 'prey'),
+                         (3, len(R.LAND_MILITARY) - 1, 3, 2, 2, 3, 3, 2, 2, 2, 1, 1),
                          ('fortify', 'garrison', 'defend', 'hunt', 'siege', 'escort')),
     'naval': DecisionKind(('stage', 'unit_type', 'health', 'threat', 'contact', 'odds', 'enemy_city', 'balance'),
                           (3, len(R.NAVAL_UNITS) - 1, 3, 2, 2, 3, 3, 2), ('fortify', 'hunt', 'raid', 'patrol')),
@@ -1697,7 +1699,7 @@ class EmpireGame:
                  + ((index['siege'],) if enemy_cities else ())
                  + ((index['escort'],) if self.player_units(owner, 'settler') else ()))
         features = (stage, R.LAND_MILITARY.index(unit.kind), health, threat, contact, odds, enemy_city, balance,
-                    territory, post, unescorted)
+                    territory, post, unescorted, int(self.prey_near(unit)))
         return Decision('land', unit.id, features, valid)
 
     def post(self, unit):
@@ -1792,6 +1794,8 @@ class EmpireGame:
 
     def approach_tiles(self, unit, target):
         """Tiles from which unit could attack target, or a lone civilian's own tile, where unit would capture it."""
+        if not unit.spec.can_attack:
+            return []
         position, sea = target.position, unit.spec.domain == 'sea'
         afloat = self.map.grid[position].is_water
         if isinstance(target, Unit):
@@ -1805,6 +1809,12 @@ class EmpireGame:
         reach = unit.spec.attack_range if unit.spec.ranged else 1
         return [p for p in self._within(position, reach)
                 if p != position and p not in self.city_at and self.map.grid[p].is_water == sea]
+
+    def prey_near(self, unit):
+        """Whether an enemy civilian that unit could capture is within HUNT_RANGE of it."""
+        return any(other.owner != unit.owner and not other.spec.military
+                   and hex_distance(other.position, unit.position) <= HUNT_RANGE and self.approach_tiles(unit, other)
+                   for other in self.units)
 
     def _engage(self, unit, targets):
         """Attack one of targets if possible, otherwise close in on the one unit can get at soonest.

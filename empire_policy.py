@@ -21,8 +21,6 @@ BUILDUP_TURN = 30
 # A melee assault on a city needs this capture chance, or a death chance below the risk limit.
 ASSAULT_CAPTURE = .5
 ASSAULT_RISK = .15
-# How far away a lone enemy civilian is worth going after, as in the siege.
-HUNT_RANGE = 3
 # Gold kept back for emergencies; anything above it buys whatever a city is building.
 GOLD_RESERVE = TREASURY_RESERVE
 MELEE_PREFERENCE = ('horseman', 'swordsman', 'heavy_chariot', 'spearman', 'warrior')
@@ -244,7 +242,7 @@ def _land(env, plan, decision, rng):
     if unit.hp < 40:
         holder = env.tile_owner.get(unit.position)
         return 'fortify' if home or (holder is not None and holder.owner == plan.owner) else 'garrison'
-    if best is None and unit.hp >= 50 and 'hunt' in names and _civilian_near(env, unit):
+    if best is None and unit.hp >= 50 and 'hunt' in names and env.prey_near(unit):
         return 'hunt'
     if unit.id in plan.guards:
         escort = _escort_needed(env, plan, unit)
@@ -266,13 +264,6 @@ def _land(env, plan, decision, rng):
     if _escort_needed(env, plan, unit) and 'escort' in names:
         return 'escort'
     return 'garrison' if 'garrison' in names and not home else 'fortify'
-
-
-def _civilian_near(env, unit):
-    """Whether an enemy civilian that unit could capture is within HUNT_RANGE of it."""
-    return any(other.owner != unit.owner and not other.spec.military
-               and hex_distance(other.position, unit.position) <= HUNT_RANGE and env.approach_tiles(unit, other)
-               for other in env.units)
 
 
 def _escort_needed(env, plan, unit):

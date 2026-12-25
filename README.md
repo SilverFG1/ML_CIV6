@@ -461,7 +461,7 @@ Each turn, every entity of your civilization makes one decision, so an observati
 | City | turns left, whether it is choosing, capital, population, housing room, amenities, food surplus, production, nearby sites, settlers, builder need, defenders, threats, coastal, cities, walls, army size, treasury (short of the item's price, within 100 gold above it, or richer) | any buildable item while choosing; otherwise carry on or buy |
 | Settler | turns left, this tile's quality, best site's quality and distance, threat, escort, cities | found here, head for the 1st/2nd/3rd best site, hold |
 | Builder | turns left, what it could improve here, targets, distance, charges, threat | improve, head for a resource, head for a tile, hold |
-| Land unit | turns left, type, health, threat, what it can attack now, the odds, distance to an enemy city, military balance, territory, whether it is a city's only defender, unescorted settlers | fortify, garrison, defend, hunt, siege, escort |
+| Land unit | turns left, type, health, threat, what it can attack now, the odds, distance to an enemy city, military balance, territory, whether it is a city's only defender, unescorted settlers, whether a lone enemy civilian it could capture is within 3 hexes | fortify, garrison, defend, hunt, siege, escort |
 | Ship | turns left, type, health, threat, contact, odds, enemy coastal city, balance | fortify, hunt, raid, patrol |
 | Trader | turns left, whether a route is available | open a route, hold |
 
@@ -506,7 +506,7 @@ How the learner got here, measured on held-out games against the heuristic rival
 - Labelling the learner's own states with the heuristic's choices raised wins on continents to 23–30% after 500 episodes (14% on islands), against the heuristic as it then was, which spent gold only on settlers, builders and emergency defenders. That learner ended games with 540–680 unspent gold.
 - With the heuristic also spending its surplus gold, the rival grew stronger, and the learner still hoarded about 580 gold, because a city's features did not show its treasury. The treasury feature brought unspent gold down to 164–227 on continents, where that learner won 17–20% of its games (17% on islands).
 - After fixes to the rules (cities with fractional housing no longer slow down too early, captured civilians change sides, captured cities lose their walls, and Traders come with Writing) and to orders (hunting units capture civilians, and land units that cross water go ashore to fight), the same learner still won 19% of its games on both maps.
-- Then the heuristic began to hunt lone civilians. On continents it beats its previous version in about four of five games, and the learner, retrained against it, fell to the results above.
+- Then the heuristic began to hunt lone civilians. On continents it beats its previous version in about four of five games, and the learner, retrained against it, fell to the results above. Its land units have since been shown when a lone civilian is near, which the results above do not include yet.
 
 Each learned evaluation takes the greedy policy, without the heuristic. A training episode takes about 0.6 seconds.
 

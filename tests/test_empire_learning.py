@@ -15,7 +15,7 @@ LAND = OPTION_INDEX['land']
 CITY = OPTION_INDEX['city']
 
 
-def land(features=(3, 0, 3, 0, 0, 0, 3, 1, 0, 1, 0), valid=('fortify', 'garrison', 'siege'), entity=1):
+def land(features=(3, 0, 3, 0, 0, 0, 3, 1, 0, 1, 0, 0), valid=('fortify', 'garrison', 'siege'), entity=1):
     return Decision('land', entity, features, tuple(LAND[name] for name in valid))
 
 
@@ -35,6 +35,21 @@ class EmpireAgentTests(unittest.TestCase):
             self.assertEqual(groups[0], DECISION_KINDS[kind].features)
             for group in groups:
                 self.assertTrue(set(group) <= set(DECISION_KINDS[kind].features))
+
+    def test_land_units_learn_to_hunt_only_when_they_see_prey(self):
+        agent = self.agent(learning_rate=0.5)
+        situations = {prey: land(features=(1, 0, 3, 0, 0, 0, 2, 1, 0, 2, 0, prey), valid=('fortify', 'garrison', 'hunt'))
+                      for prey in (0, 1)}
+        lessons = {0: LAND['garrison'], 1: LAND['hunt']}
+        for _ in range(10):
+            for prey, decision in situations.items():
+                agent.learn((decision,), (LAND['fortify'],), 0.0, (), done=True, teacher=(lessons[prey],))
+        for prey, decision in situations.items():
+            self.assertEqual(agent.choose_action((decision,), explore=False), (lessons[prey],))
+        # It carries over to a unit in a different situation, through the groups that share what is learned.
+        for prey in (0, 1):
+            elsewhere = land(features=(3, 0, 3, 0, 0, 0, 1, 2, 0, 2, 0, prey), valid=('fortify', 'garrison', 'hunt'))
+            self.assertEqual(agent.choose_action((elsewhere,), explore=False), (lessons[prey],))
 
     def test_greedy_choices_respect_legal_options(self):
         agent = self.agent()
@@ -102,8 +117,8 @@ class EmpireAgentTests(unittest.TestCase):
 
     def test_an_entity_does_not_bootstrap_from_its_own_next_decision(self):
         agent = self.agent(learning_rate=0.5, discount_factor=0.9, untried_penalty=0.0)
-        holding = land(features=(3, 0, 3, 0, 0, 0, 3, 1, 0, 1, 0), entity=1)
-        other = land(features=(3, 1, 3, 0, 0, 0, 3, 1, 0, 1, 0), entity=2)
+        holding = land(features=(3, 0, 3, 0, 0, 0, 3, 1, 0, 1, 0, 0), entity=1)
+        other = land(features=(3, 1, 3, 0, 0, 0, 3, 1, 0, 1, 0, 0), entity=2)
         agent.learn((holding,), (LAND['fortify'],), 8.0, (holding,), done=True)  # The unit's own value: 8.
         agent.learn((other,), (LAND['fortify'],), 2.0, (other,), done=True)
         own_before = agent._parts('land', holding.features)[0]
